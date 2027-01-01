@@ -431,6 +431,9 @@ body {
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   gap: 14px 10px;
 }
+.part-tiles:empty {
+  display: none;
+}
 .part-tile {
   display: grid;
   align-content: start;
@@ -504,6 +507,59 @@ textarea {
   background: none;
   font-weight: 400;
   text-align: left;
+}
+
+/* Teileliste */
+#otherPartsGroup,
+#neededParts {
+  display: grid;
+  gap: 10px;
+  scroll-margin-top: 16px;
+}
+#otherPartsGroup {
+  margin-top: 12px;
+}
+h3 {
+  margin: 0;
+  font-size: 17px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+th,
+td {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+td,
+thead th {
+  width: 52px;
+}
+th:first-child {
+  width: auto;
+  text-align: left;
+}
+thead th {
+  color: var(--soft);
+  font-size: 14px;
+  font-weight: 400;
+}
+.missing {
+  color: var(--warning);
+  font-weight: 600;
+}
+/* Hinweis im Plan, führt zur Teileliste */
+#stage #missingBadge {
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 6px;
+  background: var(--yellow);
+  font-size: 15px;
+  text-decoration: underline;
+  pointer-events: auto;
 }
 
 /* „Kurz erklärt“: Stichwort als eigene Zeile, darunter der Text in voller Breite */

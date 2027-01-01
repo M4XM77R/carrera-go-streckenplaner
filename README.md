@@ -4,7 +4,7 @@ Streckenplaner für die Carrera GO im Browser, ohne Installation und ohne Anmeld
 
 ## Was er kann
 
-- **Bestand:** eintragen, was in der Kiste liegt, und sehen, was übrig bleibt oder fehlt
+- **Bestand:** eintragen, was in der Kiste liegt, und sehen, was übrig bleibt. Oder erst bauen und danach die Teileliste ansehen
 - **Bauen in 3D:** Loopings, Wallrides, Steilkurven, Sprünge und automatische Brücken, bei denen das Neue dem Bestehenden ausweicht
 - **Vorschläge:** Strecke schließen, neue Layouts erfinden, lohnende Zukäufe finden
 - **Rennen ansehen:** zwei verschieden starke Computer fahren gegeneinander, dazu Rundenzeit und Spurvergleich
