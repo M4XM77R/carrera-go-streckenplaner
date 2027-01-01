@@ -588,7 +588,7 @@ function closeOrShowNextVariant() {
 }
 
 function suggestTrack() {
-  runSolver('Ich schiebe Schienen hin und her …', async () => {
+  runSolver('Ich schiebe und stapele Schienen …', async () => {
     const circle = buildCircle(state.stock);
     if (!circle) {
       showMessage('Für eine Runde brauchst du Kurven für 360°, also zum Beispiel 4 × 90° oder 8 × 45°.');
@@ -598,12 +598,12 @@ function suggestTrack() {
       showMessage('In den Platz passt nicht mal ein Kreis. Der kleinste braucht 46 × 46 cm.');
       return;
     }
-    const track = await improveTrack(circle, state.stock, 2600, false);
+    const track = await improveTrack(circle, state.stock, 4000, false);
     rememberForUndo();
     setTrack(track);
     const sum = (counts) => Object.values(counts).reduce((total, count) => total + count, 0);
     showMessage(
-      `${sum(usedParts(track))} von ${sum(state.stock)} Teilen verbaut. Gefällt nicht? Nochmal tippen, ich bin nicht beleidigt.`,
+      `${sum(usedParts(track))} von ${sum(state.stock)} Teilen verbaut, auf ${formatNumber(floorArea(track), 1)} m². Gefällt nicht? Nochmal tippen, ich bin nicht beleidigt.`,
     );
   });
 }
