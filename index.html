@@ -3,158 +3,201 @@
 <head>
 <meta charset="utf-8">
 <title>Carrera GO Streckenplaner</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="Streckenplaner für die Carrera GO: Bestand eintragen, Strecke in 3D bauen, fehlende Teile sehen und ein Rennen anschauen.">
 <meta name="claude:search" content="Streckenplaner für die Slotcar-Rennbahn Carrera GO. Man trägt ein, wie viele Kurven, Geraden, Start-Ziel-Schienen und Rundenzähler man besitzt, baut die Strecke maßstäblich auf einem blauen Teppich in 3D, samt Looping, Wallride, automatischen Brücken und Sprung, lässt auf ihr zwei Computer-Autos gegeneinander fahren, schätzt Rundenzeiten und exportiert die nötigen Stützen als Datei für Claude und 3D-Druck und sieht, was übrig bleibt oder fehlt. Schließt Strecken automatisch und schlägt Layouts und Zukäufe vor. Track planner, slot car layout designer.">
-<link rel="icon" href="data:,">
+<meta name="theme-color" content="#2767d8">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<main>
+<main id="app">
 
-<!-- Plan: Leinwand, darüber Statuszeile oder Rennanzeige, darunter die Knöpfe -->
+<!-- Plan: Leinwand, oben Statuszeile oder Rennanzeige, rechts die Ansicht, unten die wichtigsten Knöpfe -->
 <div id="stage">
-  <div id="statusBar" aria-live="polite"></div>
   <canvas id="trackCanvas" role="img" aria-label="Streckenplan in 3D"></canvas>
+  <div id="statusBar" aria-live="polite"></div>
+  <div id="focusBar" hidden>
+    <span id="focusLabel"></span>
+    <button id="endFocusButton">Fertig</button>
+  </div>
   <div id="raceHud" aria-live="off" hidden></div>
 
+  <div id="viewButtons">
+    <button id="expandButton" aria-pressed="false" aria-label="Plan groß anzeigen" title="Plan groß anzeigen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    <button id="fitButton" aria-label="Ganze Strecke zeigen" title="Ganze Strecke zeigen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6"/></svg></button>
+    <button id="viewButton" aria-pressed="false" aria-label="Von oben ansehen" title="Von oben ansehen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-13 20 0q-10 13-20 0M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6"/></svg></button>
+  </div>
+
   <div id="stageFooter">
-    <div id="racePanel" hidden>
-      <div class="button-row">
-        <button id="endRaceButton">Beenden</button>
-        <button id="followButton" aria-pressed="false">Mitfahren</button>
-        <button id="soundButton" aria-pressed="false">Ton</button>
-        <button id="restartButton">Neustart</button>
-      </div>
-    </div>
     <div id="message" role="status"></div>
-    <div id="toolbar" class="toolbar">
-      <button id="closeButton" class="primary">Strecke schließen</button>
-      <button id="driveButton">Rennen ansehen</button>
-      <button id="undoButton">Rückgängig</button>
-      <button id="redoButton">Wiederholen</button>
-      <button id="viewButton">Von oben</button>
-      <button id="fitButton">Einpassen</button>
-      <button id="supportNumbersButton" aria-pressed="false">Stützen zeigen</button>
-      <button id="raiseButton">Anheben</button>
-      <button id="lowerButton">Absenken</button>
-      <button id="flipButton">Umdrehen</button>
-      <button id="removeButton">Entfernen</button>
-      <button id="mirrorButton">Spiegeln</button>
-      <button id="clearButton">Alles abbauen</button>
+
+    <!-- Je nach Lage ist genau eine dieser drei Leisten zu sehen -->
+    <div id="mainActions" class="action-bar">
+      <button id="startButton" class="primary wide">Strecke vorschlagen</button>
+      <button id="closeButton" class="primary wide">Strecke schließen</button>
+      <button id="driveButton" class="wide">Rennen ansehen</button>
+      <button id="undoButton" aria-label="Rückgängig" title="Rückgängig"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6"/></svg></button>
+      <button id="redoButton" aria-label="Wiederholen" title="Wiederholen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7l5 5-5 5M20 12H10a6 6 0 0 0-6 6"/></svg></button>
+    </div>
+    <div id="pieceActions" class="action-bar labelled" hidden>
+      <button id="previousPieceButton"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Davor</button>
+      <button id="flipButton"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg>Drehen</button>
+      <button id="raiseButton"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M6 11l6-6 6 6"/></svg>Höher</button>
+      <button id="lowerButton"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg>Tiefer</button>
+      <button id="removeButton"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Weg</button>
+      <button id="nextPieceButton"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>Danach</button>
+    </div>
+    <div id="raceActions" class="action-bar" hidden>
+      <button id="endRaceButton" class="wide">Beenden</button>
+      <button id="followButton" class="wide" aria-pressed="false">Mitfahren</button>
+      <button id="soundButton" aria-pressed="false">Ton</button>
+      <button id="restartButton" aria-label="Rennen neu starten" title="Neustart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-3-6M20 3v5h-5"/></svg></button>
     </div>
   </div>
 </div>
 
-<!-- Seitenleiste. Leere Bereiche füllt js/ui.js. -->
-<aside>
-  <section>
-    <h1>Carrera GO Streckenplaner</h1>
-    <p>Trag ein, was in deiner Kiste liegt, und tipp rechts auf ein Teil, um es anzubauen. Tippst du vorher auf eine Schiene im Plan, kommt das neue Teil direkt dahinter. Kreuzt sich die Strecke, baue ich von selbst eine Brücke.</p>
-    <p class="soft">Drehen mit einem Finger, zoomen und schieben mit zweien. Am Rechner: ziehen, Mausrad, Umschalttaste plus ziehen.</p>
-    <p class="soft" id="sampleHint">Die Stückzahlen sind ein Beispiel. Überschreib sie mit deinen.</p>
-    <div>
-      <div class="part-row part-head"><span>Teil</span><span>Habe ich</span><span>Einbauen</span></div>
-      <div id="partRows"></div>
-    </div>
+<!-- Bedienfeld: immer nur ein Bereich. Leere Stellen füllt js/ui.js. -->
+<div id="panels">
+
+  <section id="panel-stock" role="tabpanel" aria-labelledby="tab-stock">
+    <h1>Was liegt in deiner Kiste?</h1>
+    <p id="sampleHint">Die Zahlen sind nur ein Beispiel. Trag ein, was du hast, dann zeigt dir der Planer, was übrig bleibt oder fehlt.</p>
     <details>
       <summary>Ganze Packung dazulegen</summary>
       <div class="cards" id="packCards"></div>
       <p class="soft">Inhalte laut Händlerangaben. Schau kurz auf deine Packung, Auflagen können abweichen.</p>
     </details>
-    <div class="button-row"><button id="emptyStockButton">Bestand auf null</button></div>
+    <div id="stockRows"></div>
+    <div class="button-row">
+      <button id="goToBuildButton" class="primary">Weiter zum Bauen</button>
+      <button id="emptyStockButton">Alles auf null</button>
+    </div>
+  </section>
+
+  <section id="panel-build" role="tabpanel" aria-labelledby="tab-build">
+    <h2>Tipp auf ein Teil, um es anzubauen</h2>
+    <p id="insertHint" class="soft"></p>
+    <div id="ownedParts" class="part-tiles"></div>
     <p id="stockSummary" class="strong"></p>
+    <div class="button-row">
+      <button id="removeLastButton">Letztes Teil weg</button>
+      <button id="mirrorButton">Spiegeln</button>
+      <button id="clearButton">Alles abbauen</button>
+    </div>
+    <details>
+      <summary>Teile, die du nicht hast</summary>
+      <p class="soft">Ausprobieren kostet nichts. Was fehlt, steht danach rot dabei.</p>
+      <div id="otherParts" class="part-tiles"></div>
+    </details>
   </section>
 
-  <section>
-    <h2>Rennen</h2>
-    <p>Zwei Computer fahren auf deiner Strecke gegeneinander. Wer der Stärkere ist, wird jedes Mal neu ausgelost, und die Tagesform schwankt. Du lehnst dich zurück.</p>
-    <div class="button-row"><button id="startRaceButton" class="primary">Rennen ansehen</button></div>
-    <label class="field" for="lapCount">Runden <input id="lapCount" type="number" min="1" max="50" value="5"></label>
-    <div class="facts" id="lapFacts"></div>
-    <p id="laneComparison"></p>
-    <p id="hardestSpot"></p>
-    <p class="soft">Die Zeiten sind mit geschätztem Grip, Magnet und Motor gerechnet. Zum Vergleichen gut, für Wetten nicht. Das Rennen läuft in gut halbem Tempo, sonst wäre die Runde vorbei, bevor du blinzelst.</p>
-  </section>
-
-  <section>
-    <h2>Stunts und verrückte Ideen</h2>
-    <p>Ein Tipp baut den Stunt an der gewählten Stelle ein. Ist deine Strecke schon geschlossen, suche ich eine Stelle, an der sie geschlossen bleibt.</p>
-    <div class="cards" id="stuntCards"></div>
-    <p class="soft">Looping-Teile sind einspurig: Ein zweispuriges Viertel braucht 2, ein Looping 8. Eine Packung reicht also für einen Looping oder zwei Wallrides. Jedes Teil passt auch einzeln an jedes andere, Kurven an der Wand und über Kopf inklusive.</p>
-    <h3>Ganze Strecken</h3>
-    <div class="cards" id="fullTrackCards"></div>
-    <p class="soft">Ich rechne hier Geometrie, keine Statik. Wand und Brücke brauchen Stützen oder Klebeband, und das Auto braucht Schwung. Erst mal mit dem Zweitwagen testen.</p>
-  </section>
-
-  <section>
+  <section id="panel-ideas" role="tabpanel" aria-labelledby="tab-ideas">
     <h2>Lass den Planer grübeln</h2>
     <div class="button-row">
       <button id="suggestButton" class="primary">Neue Strecke vorschlagen</button>
       <button id="extendButton">Reste einbauen</button>
       <button id="shoppingButton">Was lohnt sich dazu?</button>
     </div>
-    <label class="field" for="roomLength">Platz in cm
-      <input id="roomLength" type="number" min="0" placeholder="Länge" aria-label="Platz Länge in cm"> ×
-      <input id="roomWidth" type="number" min="0" placeholder="Breite" aria-label="Platz Breite in cm">
-    </label>
-    <p class="soft">Leer heißt: Das Wohnzimmer gehört komplett dir. Liegen Looping-Teile in der Kiste, baut der Vorschlag auch Loopings und Wallrides ein.</p>
     <div id="shoppingTips"></div>
+    <label class="field" for="roomLength">Platz in cm
+      <input id="roomLength" type="number" inputmode="numeric" min="0" placeholder="Länge" aria-label="Platz Länge in cm"> ×
+      <input id="roomWidth" type="number" inputmode="numeric" min="0" placeholder="Breite" aria-label="Platz Breite in cm">
+    </label>
+    <p class="soft">Leer heißt: Das Wohnzimmer gehört komplett dir.</p>
+    <h2>Stunts</h2>
+    <p class="soft">Ein Tipp baut den Stunt ein, am liebsten beim gewählten Teil. Eine geschlossene Strecke bleibt geschlossen, wenn es irgendwie geht.</p>
+    <div class="cards" id="stuntCards"></div>
+    <h2>Ganze Strecken</h2>
+    <p class="soft">Ersetzt deine Strecke. Mit Rückgängig ist sie wieder da.</p>
+    <div class="cards" id="fullTrackCards"></div>
   </section>
 
-  <section>
-    <h2>Stützen mit Claude bauen</h2>
-    <p id="supportSummary"></p>
-    <p>Der Export enthält den Auftrag an Claude, die Lage aller Schienen und jede Stelle, die in der Luft hängt: mit Nummer, Höhe, Neigung und dem, was darunter durchfährt.</p>
+  <section id="panel-race" role="tabpanel" aria-labelledby="tab-race">
+    <h2>Zwei Computer, eine Strecke</h2>
+    <p>Wer der Stärkere ist, wird jedes Mal neu ausgelost, und die Tagesform schwankt. Du lehnst dich zurück.</p>
     <div class="button-row">
-      <button id="exportBriefButton" class="primary">Auftrag als Datei</button>
-      <button id="exportStlButton">3D-Modell (STL)</button>
-      <button id="copyBriefButton">Auftrag kopieren</button>
-      <button id="photoButton">Foto der Strecke</button>
+      <button id="startRaceButton" class="primary">Rennen ansehen</button>
+      <label class="field" for="lapCount">Runden <input id="lapCount" type="number" inputmode="numeric" min="1" max="50" value="5"></label>
     </div>
-    <p class="soft">Auftrag in einen Claude-Chat geben, am besten zusammen mit dem STL. Miss vorher eine Schiene von unten und wie deine Stützen einrasten. Diese Maße kenne ich nicht, und der Auftrag bittet Claude, danach zu fragen.</p>
-    <textarea id="briefText" hidden readonly aria-label="Auftrag zum Kopieren"></textarea>
+    <div class="facts" id="lapFacts"></div>
+    <p id="laneComparison"></p>
+    <p id="hardestSpot"></p>
+    <p class="soft">Die Zeiten sind mit geschätztem Grip, Magnet und Motor gerechnet. Zum Vergleichen gut, für Wetten nicht. Das Rennen läuft in gut halbem Tempo, sonst wäre die Runde vorbei, bevor du blinzelst.</p>
   </section>
 
-  <section>
-    <h2>Gespeicherte Strecken</h2>
-    <form id="saveForm" class="button-row">
-      <input id="planName" placeholder="Name der Strecke" aria-label="Name der Strecke">
-      <button>Speichern</button>
-    </form>
-    <div id="planList"></div>
+  <section id="panel-more" role="tabpanel" aria-labelledby="tab-more">
+    <details open>
+      <summary>Strecken speichern</summary>
+      <form id="saveForm" class="button-row">
+        <input id="planName" placeholder="Name der Strecke" aria-label="Name der Strecke">
+        <button>Speichern</button>
+      </form>
+      <div id="planList"></div>
+      <div class="button-row"><button id="photoButton">Foto der Strecke</button></div>
+    </details>
+    <details>
+      <summary>Schritt für Schritt aufbauen</summary>
+      <p id="buildText"></p>
+      <input id="buildSlider" type="range" min="0" max="1" value="1" aria-label="Aufbauschritt">
+      <div class="button-row">
+        <button id="previousStepButton">Zurück</button>
+        <button id="nextStepButton" class="primary">Nächstes Teil</button>
+      </div>
+      <ol id="pieceList"></ol>
+    </details>
+    <details>
+      <summary>Stützen drucken</summary>
+      <p id="supportSummary"></p>
+      <p>Der Export enthält einen Auftrag an Claude mit jeder Stelle, die in der Luft hängt: Nummer, Höhe, Neigung und was darunter durchfährt.</p>
+      <div class="button-row">
+        <button id="exportBriefButton" class="primary">Auftrag als Datei</button>
+        <button id="copyBriefButton">Auftrag kopieren</button>
+        <button id="exportStlButton">3D-Modell (STL)</button>
+        <button id="supportNumbersButton" aria-pressed="false">Nummern im Plan</button>
+      </div>
+      <p class="soft">Auftrag in einen Claude-Chat geben, am besten zusammen mit dem STL. Miss vorher eine Schiene von unten und wie deine Stützen einrasten. Diese Maße kenne ich nicht, und der Auftrag bittet Claude, danach zu fragen.</p>
+      <textarea id="briefText" hidden readonly aria-label="Auftrag zum Kopieren"></textarea>
+    </details>
     <details>
       <summary>Auf ein anderes Gerät mitnehmen</summary>
-      <p class="soft">Gespeichert wird in diesem Browser. Kopier den Code und füg ihn auf dem anderen Gerät hier ein.</p>
+      <p class="soft">Gespeichert wird nur in diesem Browser. Kopier den Code und füg ihn auf dem anderen Gerät hier ein.</p>
       <textarea id="shareCode" aria-label="Streckencode"></textarea>
       <div class="button-row">
         <button id="copyCodeButton">Code kopieren</button>
         <button id="loadCodeButton">Code laden</button>
       </div>
     </details>
-  </section>
-
-  <section>
-    <h2>Aufbauen Schritt für Schritt</h2>
-    <p id="buildText"></p>
-    <input id="buildSlider" type="range" min="0" max="1" value="1" aria-label="Aufbauschritt">
-    <div class="button-row">
-      <button id="previousStepButton">Zurück</button>
-      <button id="nextStepButton" class="primary">Nächstes Teil</button>
-      <button id="wholeTrackButton">Ganze Strecke</button>
-    </div>
-    <details>
-      <summary>Alle Teile als Liste</summary>
-      <ol id="pieceList"></ol>
-    </details>
     <details>
       <summary>Maße prüfen</summary>
       <p>Diese Teile fallen je nach Set verschieden aus, und für Looping, Sprung, Spurwechsel und Engstelle habe ich keine verlässlichen Herstellermaße gefunden. Einmal Lineal dranhalten, hier eintragen, dann stimmt auch der Plan.</p>
       <div class="button-row" id="measureInputs"></div>
-      <p class="soft">Gerechnet wird mit 114 mm Schienenbreite und dem Mittelradius 171 mm für Radius 1, 285 mm für Radius 2. Radius 2 ist aus dem Raster abgeleitet. Bis 12 mm Spalt gelten als geschlossen, so viel Spiel haben die Stecker meist. Kein offizielles Produkt von Carrera.</p>
+      <p class="soft">Gerechnet wird mit 114 mm Schienenbreite und dem Mittelradius 171 mm für Radius 1, 285 mm für Radius 2. Radius 2 ist aus dem Raster abgeleitet. Bis 12 mm Spalt gelten als geschlossen, so viel Spiel haben die Stecker meist.</p>
     </details>
+    <details>
+      <summary>Kurz erklärt</summary>
+      <ul>
+        <li><b>Drehen:</b> mit einem Finger wischen. Am Rechner ziehen.</li>
+        <li><b>Zoomen und schieben:</b> mit zwei Fingern. Am Rechner Mausrad, schieben mit Umschalttaste.</li>
+        <li><b>Teil ändern:</b> im Plan antippen. Neue Teile kommen dann direkt dahinter.</li>
+        <li><b>Brücken:</b> Kreuzt sich die Strecke, baue ich von selbst eine.</li>
+        <li><b>Looping-Teile:</b> Sie sind einspurig. Ein zweispuriges Viertel braucht 2, ein Looping 8. Eine Packung reicht für einen Looping oder zwei Wallrides.</li>
+        <li><b>Statik:</b> Die rechne ich nicht. Wand und Brücke brauchen Stützen oder Klebeband, und das Auto braucht Schwung. Erst mal mit dem Zweitwagen testen.</li>
+      </ul>
+    </details>
+    <p class="soft">Carrera GO Streckenplaner. Ein Fanprojekt, kein offizielles Produkt von Carrera.</p>
   </section>
-</aside>
+</div>
+
+<nav id="tabBar" role="tablist" aria-label="Bereiche">
+  <button id="tab-stock" role="tab" data-tab="stock" aria-controls="panel-stock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-4 9 4v9l-9 4-9-4zM3 8l9 4 9-4M12 12v9"/></svg>Kiste</button>
+  <button id="tab-build" role="tab" data-tab="build" aria-controls="panel-build"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Bauen</button>
+  <button id="tab-ideas" role="tab" data-tab="ideas" aria-controls="panel-ideas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M8 15a6 6 0 1 1 8 0z"/></svg>Ideen</button>
+  <button id="tab-race" role="tab" data-tab="race" aria-controls="panel-race"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h14l-3 4 3 4H5"/></svg>Rennen</button>
+  <button id="tab-more" role="tab" data-tab="more" aria-controls="panel-more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Mehr</button>
+</nav>
 </main>
 
 <!-- Klassische Skripte statt Module, damit die Seite auch per Doppelklick ohne Server läuft.
@@ -175,6 +218,7 @@
 <script src="js/build-guide.js"></script>
 <script src="js/gestures.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/tabs.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

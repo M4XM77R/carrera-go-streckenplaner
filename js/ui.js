@@ -1,5 +1,5 @@
 /*
- * Oberfläche rund um den Plan: Teileliste, Karten, Knöpfe und Textanzeigen.
+ * Oberfläche rund um den Plan: Kiste, Kacheln, Karten, Knöpfe und Textanzeigen.
  */
 
 const isTypingIn = (element) => /INPUT|TEXTAREA/.test(element.tagName);
@@ -17,32 +17,35 @@ function directionName(part, side) {
   return side > 0 ? 'rechts' : 'links';
 }
 
-function partRowHtml(part) {
+/** Zeile in der Kiste: Wie viele hast du? */
+function stockRowHtml(part) {
   const { id, name } = part;
-  const note =
-    part.note || id in state.measures ? `<span class="soft" id="note-${id}">${part.note || ''}</span> ` : '';
-  const stockCell = part.isComposite
-    ? '<span class="soft">Anzahl oben eintragen</span>'
-    : `<div class="stepper">
+  return `<div class="stock-row">
+      ${partIcon(part)}
+      <div><strong>${name}</strong><span class="soft" id="note-${id}">${part.note || ''}</span></div>
+      <div class="stepper">
         <button data-stock="${id}" data-change="-1" aria-label="${name}: einer weniger">−</button>
         <input id="stock-${id}" data-stock-input="${id}" type="number" min="0" max="${MAX_STOCK}" inputmode="numeric" aria-label="${name}: Anzahl">
         <button data-stock="${id}" data-change="1" aria-label="${name}: einer mehr">+</button>
-      </div>`;
-  // Kurven zeigen „links“ links. Bei Looping-Teilen kommt „nach oben“ zuerst.
-  const sides = part.isVertical ? [1, -1] : [-1, 1];
-  const addButtons = hasTwoDirections(part)
-    ? sides
-        .map((side) => {
-          const direction = directionName(part, side);
-          return `<button data-add="${id}" data-side="${side}" aria-label="${name} ${direction} einbauen" title="${direction}">${partIcon(part, side)}</button>`;
-        })
-        .join('')
-    : `<button data-add="${id}" data-side="1" aria-label="${name} einbauen">${partIcon(part)}</button>`;
-  return `<div class="part-row">
-      <div><strong>${name}</strong>${note}<span class="remaining" id="remaining-${id}"></span></div>
-      ${stockCell}
-      <div class="add-buttons">${addButtons}</div>
+      </div>
     </div>`;
+}
+
+/** Kachel zum Anbauen. Teile mit zwei Richtungen bekommen zwei Knöpfe. */
+function createPartTile(part) {
+  const { id, name } = part;
+  // Kurven zeigen „links“ links. Bei Looping-Teilen kommt „nach oben“ zuerst.
+  const twoSides = part.isVertical ? [1, -1] : [-1, 1];
+  const sides = hasTwoDirections(part) ? twoSides : [1];
+  const buttons = sides.map((side) => {
+    const direction = sides.length > 1 ? ` ${directionName(part, side)}` : '';
+    return `<button data-add="${id}" data-side="${side}" aria-label="${name}${direction} anbauen">${partIcon(part, side)}</button>`;
+  });
+  const tile = document.createElement('div');
+  tile.className = 'part-tile';
+  tile.id = `tile-${id}`;
+  tile.innerHTML = `<strong>${name}</strong><span class="remaining" id="remaining-${id}"></span><div>${buttons.join('')}</div>`;
+  return tile;
 }
 
 const partCountsText = (counts) =>
@@ -66,11 +69,12 @@ function renderCards(containerId, cards, onSelect) {
 }
 
 function renderStaticLists() {
-  byId('partRows').innerHTML = PARTS.map(partRowHtml).join('');
+  byId('stockRows').innerHTML = STOCK_PARTS.map(stockRowHtml).join('');
+  byId('otherParts').append(...PARTS.map(createPartTile));
   byId('measureInputs').innerHTML = Object.entries(MEASURE_LABELS)
     .map(
       ([key, label]) =>
-        `<label class="field" for="measure-${key}">${label} mm <input id="measure-${key}" data-measure="${key}" type="number" min="0" max="1500"></label>`,
+        `<label class="field" for="measure-${key}">${label} mm <input id="measure-${key}" data-measure="${key}" type="number" inputmode="numeric" min="0" max="1500"></label>`,
     )
     .join('');
   renderCards('packCards', PACKS, addPack);
@@ -102,6 +106,7 @@ function refresh() {
   updatePartList();
   updateSupportSummary();
   updateButtons();
+  updateFocus();
   updateBuildGuide();
   updateShareCode();
   scheduleAnalysis();
@@ -158,7 +163,7 @@ function updatePartList() {
 
   for (const { id, isVertical } of STOCK_PARTS) {
     const left = remaining[id];
-    let text = stock[id] ? 'Alle verbaut' : 'Keine';
+    let text = stock[id] ? 'Alle verbaut' : '';
     if (left < 0) text = `${-left} ${left < -1 ? 'fehlen' : 'fehlt'}`;
     else if (left > 0) text = `${left} übrig`;
     const label = byId(`remaining-${id}`);
@@ -167,21 +172,38 @@ function updatePartList() {
     setInputValue(`stock-${id}`, stock[id]);
     if (id in measures && !isVertical) byId(`note-${id}`).textContent = `${measures[id]} mm`;
   }
+  const possibleLoops = Math.max(0, Math.floor(remaining.v90 / LOOP_PARTS_PER_LOOP));
+  byId('remaining-loop').textContent = possibleLoops ? `Reicht für ${possibleLoops}` : '';
+  sortTilesByStock();
   for (const key in measures) setInputValue(`measure-${key}`, measures[key]);
 
   const listParts = (parts) => parts.map(({ id }) => countLabel(Math.abs(remaining[id]), id)).join(', ');
   const missing = STOCK_PARTS.filter(({ id }) => remaining[id] < 0);
-  const leftOver = STOCK_PARTS.filter(({ id }) => remaining[id] > 0);
-  const sentences = [];
-  if (missing.length) sentences.push(`Dafür brauchst du noch: ${listParts(missing)}.`);
-  if (leftOver.length) sentences.push(`Noch in der Kiste: ${listParts(leftOver)}.`);
-  if (!sentences.length && track.length) sentences.push('Alles verbaut. Kiste leer, Ehre voll.');
-  byId('stockSummary').textContent = sentences.join(' ');
+  const hasLeftOver = STOCK_PARTS.some(({ id }) => remaining[id] > 0);
+  let summary = '';
+  if (missing.length) summary = `Dafür brauchst du noch: ${listParts(missing)}.`;
+  else if (track.length && !hasLeftOver) summary = 'Alles verbaut. Kiste leer, Ehre voll.';
+  byId('stockSummary').textContent = summary;
   byId('sampleHint').hidden = !state.isSample;
 
   byId('pieceList').innerHTML = track
     .map((piece, i) => `<li><button data-piece="${i}">${pieceName(piece)}</button></li>`)
     .join('');
+}
+
+/** Teile aus der eigenen Kiste stehen vorn, der Rest wartet im Aufklapper. */
+function sortTilesByStock() {
+  const { stock } = state;
+  for (const { id } of PARTS) {
+    const isOwned = id === 'loop' ? stock.v90 >= LOOP_PARTS_PER_LOOP : stock[id] > 0;
+    const container = byId(isOwned ? 'ownedParts' : 'otherParts');
+    const tile = byId(`tile-${id}`);
+    if (tile.parentElement === container) continue;
+    // An die Stelle aus dem Katalog einsortieren
+    const catalogIndex = (element) => PARTS.findIndex((part) => element.id === `tile-${part.id}`);
+    const nextTile = [...container.children].find((other) => catalogIndex(other) > catalogIndex(tile));
+    container.insertBefore(tile, nextTile || null);
+  }
 }
 
 function updateSupportSummary() {
@@ -207,18 +229,26 @@ function updateButtons() {
 
   disable('undoButton', !undoStack.length);
   disable('redoButton', !redoStack.length);
-  disable('removeButton', isEmpty);
+  disable('removeLastButton', isEmpty);
   disable('clearButton', isEmpty);
   disable('mirrorButton', isEmpty);
-  disable('flipButton', selectedIndex < 0 || !hasTwoDirections(PART_BY_ID[track[selectedIndex].type]));
 
-  const activePiece = track[activeIndex()];
-  const canLift = activePiece && rawPoses[activeIndex()].isFlat && !isLoopPiece(activePiece);
-  disable('raiseButton', !canLift || activePiece.lift >= MAX_LIFT);
-  disable('lowerButton', !canLift || activePiece.lift <= -MAX_LIFT);
+  const selectedPiece = track[selectedIndex];
+  const canLift = selectedPiece && rawPoses[selectedIndex].isFlat && !isLoopPiece(selectedPiece);
+  disable('flipButton', !selectedPiece || !hasTwoDirections(PART_BY_ID[selectedPiece.type]));
+  disable('raiseButton', !canLift || selectedPiece.lift >= MAX_LIFT);
+  disable('lowerButton', !canLift || selectedPiece.lift <= -MAX_LIFT);
 
-  disable('closeButton', isBusy || isEmpty || (isClosed && !closingVariants));
+  // Unten im Plan steht immer der nächste sinnvolle Schritt.
+  const canClose = !isEmpty && (!isClosed || closingVariants);
+  byId('startButton').hidden = !isEmpty;
+  byId('closeButton').hidden = !canClose;
+  byId('driveButton').hidden = !isClosed;
+  byId('driveButton').classList.toggle('primary', !canClose);
+  byId('driveButton').textContent = canClose ? 'Rennen' : 'Rennen ansehen';
   byId('closeButton').textContent = closingVariants ? 'Andere Variante' : 'Strecke schließen';
+  disable('startButton', isBusy);
+  disable('closeButton', isBusy);
   disable('suggestButton', isBusy);
   disable('extendButton', isBusy || !isClosed);
   disable('shoppingButton', isBusy || !isClosed);
@@ -228,7 +258,49 @@ function updateButtons() {
   updateViewButton();
 }
 
-const updateViewButton = () => (byId('viewButton').textContent = isTopView() ? 'Schräg ansehen' : 'Von oben');
+/** Beschriftet einen Knopf, der nur ein Symbol zeigt. */
+function labelIconButton(id, label, isPressed) {
+  const button = byId(id);
+  button.setAttribute('aria-label', label);
+  button.setAttribute('aria-pressed', isPressed);
+  button.title = label;
+}
+
+const updateViewButton = () =>
+  labelIconButton('viewButton', isTopView() ? 'Schräg ansehen' : 'Von oben ansehen', isTopView());
+
+/** Zeigt oben im Plan, woran gerade gearbeitet wird: gewähltes Teil oder Aufbauschritt. */
+function updateFocus() {
+  const { selectedIndex, buildStep } = editor;
+  const { track } = state;
+  const selectedPiece = track[selectedIndex];
+  const isBuilding = buildStep != null;
+  const hasFocus = Boolean(selectedPiece) || isBuilding;
+
+  byId('focusBar').hidden = !hasFocus;
+  byId('statusBar').hidden = hasFocus;
+  byId('pieceActions').hidden = !selectedPiece;
+  byId('mainActions').hidden = Boolean(selectedPiece);
+  if (selectedPiece) {
+    byId('focusLabel').textContent = `Teil ${selectedIndex + 1}: ${pieceName(selectedPiece)}`;
+  } else if (isBuilding) {
+    byId('focusLabel').textContent = `Aufbau: ${buildStep} von ${track.length} Teilen`;
+  }
+  byId('insertHint').textContent = selectedPiece
+    ? `Es kommt direkt hinter Teil ${selectedIndex + 1}.`
+    : 'Es kommt ans Ende, dort zeigt der gelbe Pfeil hin. Für eine andere Stelle tipp im Plan auf ein Teil.';
+}
+
+function endFocus() {
+  if (editor.isBusy) return;
+  editor.selectedIndex = -1;
+  editor.buildStep = null;
+  refresh();
+}
+
+/** Wechselt zum Nachbarteil. Nach dem letzten kommt wieder das erste. */
+const selectNeighbour = (offset) =>
+  selectPiece(modulo(editor.selectedIndex + offset, state.track.length));
 
 const updateShareCode = () => setInputValue('shareCode', createShareCode());
 
@@ -264,11 +336,13 @@ function addPiece(partId, side) {
     showMessage(`Bei ${MAX_PIECES} Teilen ist Schluss. Irgendwo muss ja noch jemand wohnen.`);
     return;
   }
+  const wasClosed = scene.layout.isClosed;
+  const message = wasClosed ? 'Jetzt ist die Strecke offen. „Strecke schließen“ macht sie wieder rund.' : '';
   applyChange(() => {
     const piece = makePiece(partId, side);
     if (editor.selectedIndex >= 0) state.track.splice(++editor.selectedIndex, 0, piece);
     else state.track.push(piece);
-  });
+  }, message);
   if (scene.arrow) keepInView(scene.arrow);
 }
 
@@ -286,15 +360,11 @@ function flipPiece() {
 }
 
 function liftPiece(change) {
-  const index = activeIndex();
-  if (editor.isBusy || index < 0) return;
+  const piece = state.track[editor.selectedIndex];
+  if (editor.isBusy || !piece) return;
   applyChange(() => {
-    const piece = state.track[index];
     piece.lift = clamp(piece.lift + change, -MAX_LIFT, MAX_LIFT);
-  });
-  showMessage(
-    `${pieceName(state.track[index])}. Alles dahinter geht mit. Ein späteres Teil in die andere Richtung bringt die Strecke zurück auf den Boden.`,
-  );
+  }, 'Alles dahinter geht mit. Ein späteres Teil in die andere Richtung bringt die Strecke zurück auf den Boden.');
 }
 
 function mirrorTrack() {
@@ -372,7 +442,7 @@ function insertStunt(stunt) {
     const fitted = wasClosed && fitStunt(stunt);
     if (fitted) {
       const purchaseHint = fitted.needsPurchase
-        ? ' Ein paar Teile fehlen dir dafür, sie stehen rot in der Liste.'
+        ? ' Ein paar Teile fehlen dir dafür, sie stehen beim Bauen in Rot.'
         : '';
       applyChange(
         () => setTrack(fitted.track),
@@ -401,7 +471,7 @@ function insertStunt(stunt) {
 }
 
 function openFullTrack({ name, track }) {
-  applyChange(() => setTrack(track), `„${name}“ steht. Was dir fehlt, ist in der Teileliste rot.`);
+  applyChange(() => setTrack(track), `„${name}“ steht. Was dir fehlt, steht beim Bauen in Rot.`);
   keepTrackInView();
 }
 
@@ -433,7 +503,7 @@ function closeOrShowNextVariant() {
     setTrack(variants[editor.variantIndex].track);
 
     const result = hasMissingParts(remainingParts(state.track, state.stock))
-      ? 'Mit deinen Teilen allein geht es nicht auf. So ginge es, die fehlenden Teile stehen rot in der Liste.'
+      ? 'Mit deinen Teilen allein geht es nicht auf. So ginge es, die fehlenden Teile stehen beim Bauen in Rot.'
       : 'Geschlossen, nur mit Teilen aus deiner Kiste.';
     const counter = variants.length > 1 ? ` Variante ${editor.variantIndex + 1} von ${variants.length}.` : '';
     showMessage(result + counter);
@@ -517,10 +587,10 @@ function showShoppingTips(tips) {
   container.onclick = (event) => {
     const tip = tips[event.target.dataset.tip];
     if (!tip || editor.isBusy) return;
-    applyChange(() => setTrack(tip.track), 'So sähe es aus. Was du noch brauchst, steht rot in der Liste.');
+    applyChange(() => setTrack(tip.track), 'So sähe es aus. Was du noch brauchst, steht beim Bauen in Rot.');
     keepTrackInView();
   };
-  showMessage('Die Einkaufstipps stehen unter den Knöpfen.');
+  showMessage('Die Einkaufstipps stehen unten bei den Ideen.');
 }
 
 /* ---------- Gespeicherte Strecken ---------- */
@@ -582,6 +652,15 @@ function setUpToolbar() {
     lowerButton: () => liftPiece(-LIFT_STEP),
     flipButton: flipPiece,
     removeButton: removePiece,
+    removeLastButton: () => {
+      editor.selectedIndex = -1;
+      removePiece();
+    },
+    previousPieceButton: () => selectNeighbour(-1),
+    nextPieceButton: () => selectNeighbour(1),
+    endFocusButton: endFocus,
+    goToBuildButton: () => showTab('build'),
+    startButton: suggestTrack,
     mirrorButton: mirrorTrack,
     clearButton: clearTrack,
     emptyStockButton: emptyStock,
@@ -609,7 +688,6 @@ function setUpToolbar() {
     editor.showSupportNumbers = !editor.showSupportNumbers;
     const isOn = editor.showSupportNumbers;
     event.target.setAttribute('aria-pressed', isOn);
-    event.target.textContent = isOn ? 'Nummern aus' : 'Stützen zeigen';
     const count = scene.supports.length;
     if (!isOn) showMessage('');
     else if (count) showMessage(`${count} Stützstellen, nummeriert wie im Export.`);
@@ -640,21 +718,27 @@ function setUpToolbar() {
 }
 
 function setUpForms() {
-  const partRows = byId('partRows');
-  partRows.onclick = (event) => {
-    const button = event.target.closest('button');
+  for (const id of ['ownedParts', 'otherParts']) {
+    byId(id).onclick = (event) => {
+      const button = event.target.closest('[data-add]');
+      if (button && !editor.isBusy) addPiece(button.dataset.add, Number(button.dataset.side));
+    };
+  }
+
+  const stockRows = byId('stockRows');
+  stockRows.onclick = (event) => {
+    const button = event.target.closest('[data-stock]');
     if (!button || editor.isBusy) return;
-    const { add, side, stock, change } = button.dataset;
-    if (add) addPiece(add, Number(side));
-    else setStock(stock, state.stock[stock] + Number(change));
+    const { stock, change } = button.dataset;
+    setStock(stock, state.stock[stock] + Number(change));
   };
-  partRows.onchange = (event) => {
+  stockRows.onchange = (event) => {
     const partId = event.target.dataset.stockInput;
     if (!partId) return;
     if (!editor.isBusy) setStock(partId, event.target.value);
     event.target.value = state.stock[partId];
   };
-  partRows.addEventListener('focusin', (event) => {
+  stockRows.addEventListener('focusin', (event) => {
     if (event.target.dataset.stockInput) event.target.select();
   });
 
@@ -688,8 +772,7 @@ function setUpShortcuts() {
       event.preventDefault();
       removePiece();
     } else if (event.key === 'Escape') {
-      editor.selectedIndex = -1;
-      refresh();
+      endFocus();
     }
   });
 }

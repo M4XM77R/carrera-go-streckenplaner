@@ -101,19 +101,22 @@ function startRace() {
     countdown: 2.4, // s bis zum Start
     winner: null,
     isCameraFollowing: false,
+    /** Ansicht vor dem Rennen, kommt danach zurück */
     savedCamera,
+    /** Gesamtansicht im Rennen, für das Ausschalten von „Mitfahren“ */
+    overviewCamera: null,
     lastFrameAt: performance.now(),
     hudUpdatedAt: 0,
   };
   state.camera = { ...savedCamera, target: [...savedCamera.target] };
+  const { width: previousWidth, height: previousHeight } = view;
 
   byId('followButton').setAttribute('aria-pressed', false);
   showMessage('');
   showRaceControls(true);
-  if (isNarrowScreen()) {
-    scrollTo({ top: 0 });
-    fitCamera(); // der Plan füllt jetzt den ganzen Bildschirm
-  }
+  // Auf dem Handy füllt der Plan jetzt den ganzen Bildschirm.
+  if (view.width !== previousWidth || view.height !== previousHeight) fitCamera();
+  race.overviewCamera = { ...state.camera, target: [...state.camera.target] };
   cancelAnimationFrame(raceFrame);
   raceFrame = requestAnimationFrame(updateRace);
 }
@@ -130,11 +133,12 @@ function stopRace() {
 }
 
 function showRaceControls(isRacing) {
-  byId('stage').classList.toggle('racing', isRacing);
-  byId('toolbar').hidden = isRacing;
-  byId('statusBar').hidden = isRacing;
-  byId('racePanel').hidden = !isRacing;
-  byId('raceHud').hidden = !isRacing;
+  byId('app').classList.toggle('racing', isRacing);
+  for (const id of ['raceHud', 'raceActions']) byId(id).hidden = !isRacing;
+  for (const id of ['statusBar', 'focusBar', 'viewButtons', 'mainActions', 'pieceActions']) {
+    byId(id).hidden = isRacing;
+  }
+  if (!isRacing) updateFocus();
   resizeCanvas();
 }
 
@@ -276,13 +280,8 @@ function toggleFollowCamera() {
   if (race.isCameraFollowing) {
     camera.zoom = Math.max(camera.zoom, Math.min(view.width, view.height) / 750);
     camera.tilt = 38;
-  } else if (isNarrowScreen()) {
-    camera.yaw = race.savedCamera.yaw;
-    camera.tilt = race.savedCamera.tilt;
-    fitCamera();
   } else {
-    const { width, height } = camera;
-    state.camera = { ...race.savedCamera, target: [...race.savedCamera.target], width, height };
+    state.camera = { ...race.overviewCamera, target: [...race.overviewCamera.target] };
   }
 }
 

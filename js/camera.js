@@ -14,9 +14,6 @@ const MIN_TILT = 10;
 const MAX_TILT = 90;
 /** Ab dieser Neigung gilt die Ansicht als „von oben“. */
 const TOP_VIEW_TILT = 80;
-/** Unter dieser Fensterbreite liegt der Plan über der Liste statt daneben, wie im CSS. */
-const DESKTOP_WIDTH = 900;
-
 const canvas = byId('trackCanvas');
 const canvasContext = canvas.getContext('2d');
 
@@ -26,12 +23,10 @@ const view = { width: 0, height: 0 };
 /** Aus der Kamera vorberechnete Werte für project() */
 let projection = { cosYaw: 1, sinYaw: 0, cosTilt: 0, sinTilt: 1, zoom: 1, offsetX: 0, offsetY: 0 };
 
-const isNarrowScreen = () => innerWidth < DESKTOP_WIDTH;
-
-/** Platz, den Knöpfe unten und Anzeige oben verdecken */
-const footerHeight = () => (race || isNarrowScreen() ? 76 : 130);
+/** Platz in Pixeln, den die Anzeige oben und die Knöpfe unten verdecken */
 const HEADER_HEIGHT = 70;
-const viewCenterY = () => (HEADER_HEIGHT + view.height - footerHeight()) / 2;
+const FOOTER_HEIGHT = 76;
+const viewCenterY = () => (HEADER_HEIGHT + view.height - FOOTER_HEIGHT) / 2;
 
 /** Raumpunkt auf den Bildschirm. Größere Tiefe heißt: näher am Betrachter. */
 function project([x, y, z]) {
@@ -122,8 +117,8 @@ function fitCamera() {
   const projectedCenter = project(center);
   const zoom = Math.min(
     1.2,
-    (view.width - 40) / (bounds.maxX - bounds.minX + 150),
-    (view.height - footerHeight() - 90) / (bounds.maxY - bounds.minY + 130),
+    (view.width - 40) / (bounds.maxX - bounds.minX + 80),
+    (view.height - FOOTER_HEIGHT - 90) / (bounds.maxY - bounds.minY + 50),
   );
   state.camera.zoom = zoom;
   updateProjection();
@@ -133,12 +128,18 @@ function fitCamera() {
   );
 }
 
+const isWholeTrackVisible = () =>
+  scene.outline.every((point) => {
+    const { x, y } = project(point);
+    return x >= 0 && x <= view.width && y >= 0 && y <= view.height;
+  });
+
 /** Zoomt nur heraus, und nur wenn sonst etwas außerhalb des Bildes läge. */
 function keepInView(points) {
   if (!state.camera) return;
   updateProjection();
   const halfWidth = view.width / 2 - 24;
-  const halfHeight = (view.height - footerHeight() - HEADER_HEIGHT) / 2;
+  const halfHeight = (view.height - FOOTER_HEIGHT - HEADER_HEIGHT) / 2;
   let factor = 1;
   for (const point of points) {
     const { x, y } = project(point);
@@ -171,7 +172,8 @@ function resizeCanvas() {
   if (!camera) {
     fitCamera();
   } else if (camera.width !== width || camera.height !== height) {
-    camera.zoom *= Math.min(width / camera.width, height / camera.height);
+    // Über die kürzere Seite gerechnet, damit Vergrößern und Verkleinern sich genau aufheben
+    camera.zoom *= Math.min(width, height) / Math.min(camera.width, camera.height);
     camera.width = width;
     camera.height = height;
   }

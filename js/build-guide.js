@@ -10,7 +10,6 @@ function updateBuildGuide() {
   slider.disabled = !count;
   byId('nextStepButton').disabled = !count;
   byId('previousStepButton').disabled = !count || buildStep === 0;
-  byId('wholeTrackButton').disabled = buildStep == null;
   byId('buildText').textContent = describeBuildStep();
 }
 
@@ -34,6 +33,7 @@ function setBuildStep(step) {
   editor.buildStep = step == null ? null : clamp(step, 0, state.track.length);
   editor.selectedIndex = -1;
   updateBuildGuide();
+  updateFocus();
   paint();
 }
 
@@ -44,5 +44,4 @@ function setUpBuildGuide() {
   // Nach dem letzten Teil geht es wieder von vorn los.
   byId('nextStepButton').onclick = () =>
     setBuildStep(shownPieces() >= state.track.length ? 1 : shownPieces() + 1);
-  byId('wholeTrackButton').onclick = () => setBuildStep(null);
 }

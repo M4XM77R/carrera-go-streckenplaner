@@ -1,6 +1,6 @@
 # Carrera GO Streckenplaner
 
-Streckenplaner für die Carrera GO im Browser, ohne Installation und ohne Anmeldung.
+Streckenplaner für die Carrera GO im Browser, ohne Installation und ohne Anmeldung. Gemacht fürs Handy, läuft auch am Rechner.
 
 ## Was er kann
 
@@ -36,7 +36,8 @@ Gespeichert wird nur im eigenen Browser. Über einen Streckencode lassen sich St
 | `js/race.js` | Rennen und Streckenanalyse |
 | `js/build-guide.js` | Aufbau Schritt für Schritt |
 | `js/gestures.js` | Finger- und Mausgesten |
-| `js/ui.js` | Teileliste, Knöpfe und Anzeigen |
+| `js/ui.js` | Kiste, Teile-Kacheln, Knöpfe und Anzeigen |
+| `js/tabs.js` | Bereiche wechseln und Plan groß zeigen |
 | `js/main.js` | Start der App |
 
 Alle Maße sind in Millimetern. Ein neues Teil kommt in `PARTS` in `js/parts.js`, ein neuer Stunt in `STUNTS` in `js/stunts.js`.
