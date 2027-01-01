@@ -1,17 +1,50 @@
-# carrera-go-streckenplaner
+# Carrera GO Streckenplaner
 
-Streckenplaner für die Carrera GO im Browser. Alles steckt in `index.html`, ohne Installation und ohne Build.
+Streckenplaner für die Carrera GO im Browser, ohne Installation und ohne Anmeldung.
 
-- Bestand eintragen, Strecke bauen, sehen was übrig bleibt oder fehlt
-- 3D mit Loopings, Wallrides, Steilkurven, Sprung und automatischen Brücken
-- Strecke schließen, Layouts und Zukäufe vorschlagen lassen
-- Probefahrt: zuschauen, gegen den Computer oder zu zweit, mit Rundenzeit und Spurvergleich
-- Aufbau Schritt für Schritt
-- Export: Stützen-Auftrag für Claude (Markdown mit JSON), Streckenmodell (STL), Foto (PNG)
+## Was er kann
 
-Die Fahrphysik und einige Maße (Looping-Radius, Sprung, Spurwechsel, Engstelle) sind Schätzwerte. Kein offizielles Produkt von Carrera.
+- **Bestand:** eintragen, was in der Kiste liegt, und sehen, was übrig bleibt oder fehlt
+- **Bauen in 3D:** Loopings, Wallrides, Steilkurven, Sprünge und automatische Brücken
+- **Vorschläge:** Strecke schließen, neue Layouts erfinden, lohnende Zukäufe finden
+- **Rennen ansehen:** zwei verschieden starke Computer fahren gegeneinander, dazu Rundenzeit und Spurvergleich
+- **Aufbauhilfe:** die Strecke Teil für Teil durchgehen
+- **Export:** Auftrag für 3D-gedruckte Stützen (Markdown mit JSON), Streckenmodell (STL) und Foto (PNG)
 
-## Als Webseite über GitHub Pages
+Gespeichert wird nur im eigenen Browser. Über einen Streckencode lassen sich Strecken auf andere Geräte mitnehmen.
 
-Settings → Pages → Source „Deploy from a branch“ → Branch `main`, Ordner `/ (root)` → Save.
-Bei einem privaten Repository braucht das einen bezahlten GitHub-Plan. Die Seite selbst ist öffentlich.
+## Starten
+
+`index.html` im Browser öffnen. Es gibt keinen Build-Schritt und keine Abhängigkeiten.
+
+## Aufbau des Codes
+
+| Datei | Aufgabe |
+|---|---|
+| `js/vectors.js` | Rechenhelfer für Vektoren und Winkel |
+| `js/parts.js` | Teilekatalog, Packungen und Beispielzustand |
+| `js/state.js` | Zustand, Rückgängig, Speichern und Streckencode |
+| `js/geometry.js` | Lage der Teile, Kollisionen und automatische Brücken |
+| `js/solver.js` | Strecken schließen, verbessern und erfinden |
+| `js/stunts.js` | Stunts, fertige Strecken und deren Einbau |
+| `js/supports.js` | Stützstellen finden |
+| `js/camera.js` | Kamera und Projektion |
+| `js/scene.js` | 3D-Modell aus der Strecke |
+| `js/render.js` | Zeichnen auf die Leinwand |
+| `js/export.js` | Export als Markdown, STL und PNG |
+| `js/physics.js` | geschätzte Fahrphysik |
+| `js/race.js` | Rennen und Streckenanalyse |
+| `js/build-guide.js` | Aufbau Schritt für Schritt |
+| `js/gestures.js` | Finger- und Mausgesten |
+| `js/ui.js` | Teileliste, Knöpfe und Anzeigen |
+| `js/main.js` | Start der App |
+
+Alle Maße sind in Millimetern. Ein neues Teil kommt in `PARTS` in `js/parts.js`, ein neuer Stunt in `STUNTS` in `js/stunts.js`.
+
+## Genauigkeit
+
+Fahrphysik und einige Maße (Looping-Radius, Sprung, Spurwechsel, Engstelle) sind Schätzwerte. Abweichende Maße lassen sich in der App eintragen.
+
+## Hinweise
+
+Kein offizielles Produkt von Carrera. Die Schrift [Saira](https://github.com/Omnibus-Type/Saira) steht unter der [SIL Open Font License](fonts/saira-LICENSE.txt).

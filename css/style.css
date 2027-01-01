@@ -1,0 +1,511 @@
+/* Schrift liegt im Projekt, damit beim Besuch keine Daten an Dritte gehen. */
+@font-face {
+  font-family: Saira;
+  src: url("../fonts/saira.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  /* light-dark(hell, dunkel) folgt dem Design des Geräts oder data-theme */
+  --bg: light-dark(#fff, #10182b);
+  --ink: light-dark(#12161f, #f2f5fb);
+  --soft: light-dark(#535b6b, #aeb8cc);
+  --line: light-dark(#d8dce4, #2c3852);
+  --button: light-dark(#eceff5, #22304d);
+  /* Teppich unter der Strecke */
+  --carpet: light-dark(#2767d8, #163f8f);
+  --carpet-line: light-dark(#3473e2, #1b489e);
+  --warning: light-dark(#cf1626, #ff6b74);
+  /* Feste Farben auf dem Plan, in beiden Designs gleich */
+  --brand-red: #cf1626;
+  --yellow: #ffe04a;
+  --dark: #12161f;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+/* ---------- Grundlagen ---------- */
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    16px/1.45 Saira,
+    "Arial Narrow",
+    Arial,
+    sans-serif;
+}
+h1,
+h2 {
+  margin: 0;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+h1 {
+  font-size: 30px;
+  font-weight: 800;
+}
+h2 {
+  font-size: 21px;
+  font-weight: 800;
+}
+p {
+  margin: 0;
+}
+.strong {
+  font-weight: 600;
+}
+.soft {
+  color: var(--soft);
+  font-size: 14px;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--button);
+  padding: 0 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:hover {
+  filter: brightness(0.95);
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+button.primary {
+  background: var(--brand-red);
+  color: #fff;
+}
+:focus-visible {
+  outline: 3px solid #ffb800;
+  outline-offset: 2px;
+}
+input,
+select,
+textarea {
+  font-size: 16px;
+  min-height: 44px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 10px;
+}
+/* ---------- Plan mit Statuszeile und Knöpfen ---------- */
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+#stage {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--carpet);
+  color: #fff;
+  height: 54vh; /* für Browser, die svh nicht kennen */
+  height: 54svh;
+  min-height: 340px;
+  overflow: hidden;
+}
+#trackCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none; /* Gesten gehören dem Plan, nicht der Seite */
+  cursor: grab;
+  color: var(--carpet-line); /* liest render.js für die Teppichlinien aus */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#trackCanvas:active {
+  cursor: grabbing;
+}
+#statusBar,
+#stageFooter {
+  z-index: 1;
+}
+#stage .toolbar button:disabled,
+#stage .toolbar button.primary:disabled {
+  opacity: 1;
+  background: #8fb0ec;
+  color: #31508f;
+}
+#statusBar {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 18px;
+  padding: 10px 16px 0;
+  font-weight: 500;
+  font-size: 15px;
+}
+#statusBar b {
+  font-weight: 800;
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+#statusBar .badge {
+  background: #fff;
+  color: var(--dark);
+  border-radius: 6px;
+  padding: 2px 10px;
+  font-weight: 600;
+  align-self: center;
+}
+#statusBar .badge.problem {
+  background: var(--brand-red);
+  color: #fff;
+}
+#stageFooter {
+  position: absolute;
+  inset: auto 0 0;
+  pointer-events: none;
+}
+#stageFooter > * {
+  pointer-events: auto;
+}
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 16px 12px;
+}
+#stage .toolbar button {
+  background: #fff;
+  color: var(--dark);
+}
+#stage .toolbar button.primary {
+  background: var(--brand-red);
+  color: #fff;
+}
+#message {
+  pointer-events: none !important;
+  margin: 0 16px;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--dark);
+  color: #fff;
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1.3;
+}
+#message:empty {
+  display: none;
+}
+/* ---------- Seitenleiste ---------- */
+aside {
+  padding: 20px 16px 48px;
+  display: grid;
+  gap: 28px;
+  align-content: start;
+}
+section {
+  display: grid;
+  gap: 12px;
+}
+/* Teileliste: Name, Anzahl, Einbauen */
+.part-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 128px 94px;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.part-head {
+  border: 0;
+  padding: 0;
+  font-size: 14px;
+  color: var(--soft);
+}
+.part-row strong {
+  display: block;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.part-row .remaining {
+  display: block;
+  font-size: 14px;
+  color: var(--soft);
+}
+.part-row .missing {
+  color: var(--warning);
+  font-weight: 600;
+}
+.stepper {
+  display: grid;
+  grid-template-columns: 40px 1fr 40px;
+}
+.stepper button {
+  padding: 0;
+  font-size: 20px;
+  border-radius: 8px 0 0 8px;
+}
+.stepper button:last-child {
+  border-radius: 0 8px 8px 0;
+}
+.stepper input {
+  width: 100%;
+  padding: 0;
+  text-align: center;
+  border-radius: 0;
+  border-inline: 0;
+  font-weight: 600;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+.stepper input::-webkit-inner-spin-button {
+  display: none;
+}
+.add-buttons {
+  display: flex;
+  gap: 6px;
+}
+.add-buttons button {
+  flex: 1;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.add-buttons svg {
+  width: 30px;
+  height: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 8;
+}
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+label.field {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+label.field input {
+  width: 84px;
+}
+ul,
+ol {
+  margin: 0;
+  padding-left: 1.4em;
+}
+ol {
+  columns: 2;
+  column-gap: 24px;
+  font-size: 15px;
+}
+li {
+  break-inside: avoid;
+}
+.plan {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+#planName {
+  flex: 1;
+}
+details > * + p,
+details > * + .button-row {
+  margin-top: 10px;
+}
+#shoppingTips .plan {
+  padding-bottom: 8px;
+}
+.plan span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+textarea {
+  width: 100%;
+  height: 84px;
+  padding: 8px 10px;
+  font-size: 16px;
+}
+summary {
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+}
+summary::before {
+  content: "+";
+  width: 1.2em;
+  font-weight: 800;
+}
+details[open] summary::before {
+  content: "–";
+}
+/* ---------- Rennen ---------- */
+#racePanel {
+  padding: 0 16px 14px;
+}
+#racePanel .button-row {
+  gap: 6px;
+}
+#racePanel button {
+  background: #fff;
+  color: var(--dark);
+}
+#racePanel button[aria-pressed="true"],
+#supportNumbersButton[aria-pressed="true"] {
+  background: var(--yellow) !important;
+}
+#raceHud {
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  padding: 10px 16px;
+  pointer-events: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+#raceHud span {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--dark);
+}
+#raceHud .red-car {
+  background: var(--brand-red);
+}
+#raceHud .yellow-car {
+  background: var(--yellow);
+  color: var(--dark);
+}
+#raceHud .announcement {
+  flex-basis: 100%;
+  font-size: 30px;
+  font-weight: 800;
+  background: none;
+  padding: 0;
+}
+input[type="range"] {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  accent-color: var(--brand-red);
+}
+.facts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+}
+.facts b {
+  display: block;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.facts span {
+  font-size: 14px;
+  color: var(--soft);
+}
+/* ---------- Karten für Packungen, Stunts und Strecken ---------- */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.cards button {
+  text-align: left;
+  padding: 10px 12px;
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  line-height: 1.25;
+}
+.cards small {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--soft);
+}
+ol button {
+  min-height: 0;
+  background: none;
+  padding: 3px 0;
+  font-weight: 400;
+  text-align: left;
+}
+ol button:hover {
+  text-decoration: underline;
+}
+h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+/* ---------- Breite Fenster: Liste links, Plan rechts. Die Grenze steht auch in camera.js. ---------- */
+@media (min-width: 900px) {
+  main {
+    grid-template-columns: 420px minmax(0, 1fr);
+    height: 100vh;
+  }
+  aside {
+    order: -1;
+    overflow-y: auto;
+    padding: 24px 20px 48px;
+  }
+  #stage {
+    height: 100vh;
+    position: relative;
+  }
+  #statusBar {
+    padding-top: 20px;
+  }
+}
+/* ---------- Handy: Plan oben, Liste darunter ---------- */
+@media (max-width: 899px) {
+  #stage.racing {
+    height: 100vh;
+    height: 100svh;
+    z-index: 5;
+  }
+  #stage .toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  #stage .toolbar button {
+    flex: none;
+  }
+}
