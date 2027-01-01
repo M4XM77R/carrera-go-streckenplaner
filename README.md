@@ -21,6 +21,8 @@ Gespeichert wird nur im eigenen Browser. Über einen Streckencode lassen sich St
 
 | Datei | Aufgabe |
 |---|---|
+| `index.html` | die App |
+| `rechtliches.html` | Impressum und Datenschutzerklärung |
 | `js/vectors.js` | Rechenhelfer für Vektoren und Winkel |
 | `js/parts.js` | Teilekatalog, Packungen und Beispielzustand |
 | `js/state.js` | Zustand, Rückgängig, Speichern und Streckencode |
