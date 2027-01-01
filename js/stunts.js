@@ -64,7 +64,7 @@ const STUNTS = [
   {
     name: 'Achterbahn-Hügel',
     note: 'Zwei Buckel auf Stützen',
-    pieces: [longStraight(60), longStraight(-60), longStraight(60), longStraight(-60)],
+    pieces: [longStraight(30), longStraight(-30), longStraight(30), longStraight(-30)],
   },
   { name: 'Sprung', note: 'Mit Anlauf und Landebahn', pieces: [shortStraight(), makePiece('jump'), longStraight()] },
   {
@@ -84,8 +84,9 @@ const FULL_TRACKS = [
     name: 'Brücken-Acht',
     note: 'Eine Acht mit Überführung',
     pieces: [
-      longStraight(), shortStraight(), curve(1, 30), curve(1, 30), shortStraight(), curve(1, 30), longStraight(),
-      curve(-1, -30), curve(-1, -30), curve(-1, -30),
+      // Die Überführung samt Rampen ergänzt addBridges.
+      longStraight(), shortStraight(), curve(), curve(), shortStraight(), curve(), longStraight(),
+      curve(-1), curve(-1), curve(-1),
     ],
   },
   {
@@ -112,7 +113,7 @@ const FULL_TRACKS = [
     pieces: [
       shortStraight(), longStraight(), fullLoop(), longStraight(),
       quarterUp(), longStraight(), curve(), curve(), longStraight(), quarterUp(),
-      longStraight(60), longStraight(-60), shortStraight(), curve(), shortStraight(), curve(),
+      longStraight(30), longStraight(-30), shortStraight(), curve(), shortStraight(), curve(),
     ],
   },
 ];

@@ -17,6 +17,21 @@ const LANE_OFFSET = 28.5;
 const CLOSING_TOLERANCE = 12;
 /** Höhenunterschied von Schiene zu Schiene an einer Brücke */
 const BRIDGE_CLEARANCE = 80;
+/**
+ * So stark dürfen flache Schienen zur Rampe gebogen werden, von bequem bis Notlösung.
+ * maxSlope ist die Steigung (0.12 = 12 %), minRadius der Biegeradius in mm. Der enthält das Spiel der
+ * Stecker: Bei 2000 mm wölbt sich eine lange Gerade etwa 7 mm. Geschätzt, Herstellerwerte gibt es nicht.
+ */
+const RAMP_STYLES = [
+  { maxSlope: 0.12, minRadius: 2000 },
+  { maxSlope: 0.2, minRadius: 1000 },
+  { maxSlope: 0.3, minRadius: 350 },
+  { maxSlope: 0.45, minRadius: 120 },
+];
+/** Kurven sind schmal und steif, sie machen nur diesen Anteil der Steigung mit. */
+const CURVE_FLEXIBILITY = 0.7;
+/** Ab hier warnt der Planer, dass ein Teil zu stark gebogen ist. */
+const OVERBENT = { slope: 0.25, radius: 500 };
 /** Tiefer als das gilt als „im Teppich“. Ein wenig Rechenungenauigkeit ist erlaubt. */
 const FLOOR_LIMIT = -6;
 
@@ -27,6 +42,55 @@ const rightOf = (pose) => crossProduct(pose.up, pose.forward);
 /** Punkt seitlich der Fahrbahnmitte, auf Wunsch über der Fahrbahn. */
 const pointBeside = (pose, sideways, height = 0) =>
   addScaled(addScaled(pose.position, rightOf(pose), sideways), pose.up, height);
+
+/**
+ * Höhe über dem Anfang des Teils. startSlope und endSlope (Steigung an den Stößen) ergänzt addBridges,
+ * damit Rampen ohne Knick ins nächste Teil laufen. Ohne sie beginnt und endet das Teil waagerecht.
+ */
+function climbWithin(piece, progress) {
+  const { lift, startSlope = 0, endSlope = 0 } = piece;
+  if (!lift && !startSlope && !endSlope) return 0;
+  const t = progress;
+  const fromSlopes = startSlope * (t - 2 * t ** 2 + t ** 3) + endSlope * (t ** 3 - t ** 2);
+  return lift * smoothStep(t) + pieceLength(piece) * fromSlopes;
+}
+
+/** Steigung an einer Stelle des Teils, also die Ableitung von climbWithin nach der Länge */
+function slopeWithin(piece, progress) {
+  const { lift, startSlope = 0, endSlope = 0 } = piece;
+  const t = progress;
+  const fromSlopes = startSlope * (1 - 4 * t + 3 * t ** 2) + endSlope * (3 * t ** 2 - 2 * t);
+  return (lift * 6 * t * (1 - t)) / pieceLength(piece) + fromSlopes;
+}
+
+/** Ist das Teil steiler oder enger gebogen, als Plastik mitmacht? */
+function isOverbent(piece) {
+  const { lift, startSlope = 0, endSlope = 0 } = piece;
+  const length = pieceLength(piece);
+  // Am stärksten ist die Krümmung immer an einem der beiden Enden.
+  const startBend = (6 * lift) / length - 4 * startSlope - 2 * endSlope;
+  const endBend = (-6 * lift) / length + 2 * startSlope + 4 * endSlope;
+  const bend = Math.max(Math.abs(startBend), Math.abs(endBend)) / length;
+  const slope = Math.max(...[0, 0.5, 1].map((progress) => Math.abs(slopeWithin(piece, progress))));
+  return slope > OVERBENT.slope || bend > 1 / OVERBENT.radius;
+}
+
+/**
+ * Form einer Rampe: Höhe und Gefälle im Abstand distance von einer Brücke mit der Höhe peak.
+ * Erst nach unten gewölbt, dann gerade, dann wieder in die Waagerechte.
+ */
+function rampAt(distance, peak, { maxSlope, minRadius }) {
+  if (distance <= 0) return { height: peak, slope: 0 };
+  const steepest = Math.min(maxSlope, Math.sqrt(peak / minRadius)); // niedrige Rampen werden nie so steil
+  const bendLength = steepest * minRadius;
+  const rampLength = peak / steepest + bendLength;
+  if (distance >= rampLength) return { height: 0, slope: 0 };
+  if (distance < bendLength)
+    return { height: peak - distance ** 2 / (2 * minRadius), slope: distance / minRadius };
+  const left = rampLength - distance;
+  if (left < bendLength) return { height: left ** 2 / (2 * minRadius), slope: left / minRadius };
+  return { height: peak - (bendLength * steepest) / 2 - (distance - bendLength) * steepest, slope: steepest };
+}
 
 /** Lage innerhalb eines Teils. progress läuft von 0 (Anfang) bis 1 (Ende). */
 function poseWithin(start, piece, progress = 1) {
@@ -55,9 +119,8 @@ function poseWithin(start, piece, progress = 1) {
     position = addScaled(position, forward, partLength(piece.type) * progress);
   }
 
-  if (piece.lift) {
-    position = [position[0], position[1], position[2] + piece.lift * smoothStep(progress)];
-  }
+  const climb = climbWithin(piece, progress);
+  if (climb) position = [position[0], position[1], position[2] + climb];
   return { position, forward, up };
 }
 
@@ -200,9 +263,13 @@ function fitsRoom(points) {
 
 const isBelowFloor = (points) => points.some(({ position }) => position[2] < FLOOR_LIMIT);
 
+/** Wann wurde das Teil gebaut? Größer = später. Was noch keine Nummer hat, ist ganz neu. */
+const buildOrder = (piece) => piece.order ?? Infinity;
+
 /**
- * Automatische Brücken: Wo sich die Strecke kreuzt, wird eine der beiden Fahrbahnen angehoben.
- * Davor und dahinter entstehen flache Rampen. Die gebaute Strecke (state.track) bleibt unverändert,
+ * Automatische Brücken: Wo sich die Strecke kreuzt, geht die neuere Fahrbahn über die ältere.
+ * Was schon lag, bleibt liegen. Sind beide gleich alt, gewinnt die niedrigere Brücke.
+ * Davor und dahinter entstehen Rampen, so sanft, wie der Platz es erlaubt. Die gebaute Strecke (state.track) bleibt unverändert,
  * zurück kommt eine Fassung mit allen Höhen.
  */
 function addBridges(track) {
@@ -211,44 +278,78 @@ function addBridges(track) {
   const isClosed = isClosedTrack(rawPoses);
   const count = track.length;
 
-  // So viel Höhe darf jedes Teil überwinden, ohne zu steil zu werden.
-  const maxClimb = track.map((piece, i) => {
-    const canClimb = rawPoses[i].isFlat && !isLoopPiece(piece) && piece.type !== 'jump';
-    return canClimb ? Math.min(MAX_LIFT, pieceLength(piece) * 0.3) : 0;
+  // Wie gut macht jedes Teil eine Rampe mit? Loopings, Wandteile und Schanzen gar nicht.
+  const flexibility = track.map((piece, i) => {
+    if (!rawPoses[i].isFlat || isLoopPiece(piece) || piece.type === 'jump') return 0;
+    return isCurve(piece) ? CURVE_FLEXIBILITY : 1;
+  });
+  /** Je Stoß der Weg vom Start, steife Teile zählen kürzer */
+  const rampDistances = [0];
+  track.forEach((piece, i) => rampDistances.push(rampDistances[i] + pieceLength(piece) * flexibility[i]));
+  const lapDistance = rampDistances[count];
+
+  /**
+   * Berechnet einen Wert je Stoß aus den Teilen davor und danach. Ist die Strecke geschlossen, treffen
+   * sich am Start letztes und erstes Teil. An einem offenen Ende zählt das eine Teil doppelt.
+   */
+  const acrossJoints = (combine) =>
+    rampDistances.map((_, joint) => {
+      if (!count) return 0;
+      const before = joint > 0 ? joint - 1 : isClosed ? count - 1 : 0;
+      const after = joint < count ? joint : isClosed ? 0 : count - 1;
+      return combine(before, after);
+    });
+  // Neben einem steifen Teil muss die Rampe waagerecht ankommen.
+  const jointFlexibility = acrossJoints((before, after) =>
+    flexibility[before] && flexibility[after] ? (flexibility[before] + flexibility[after]) / 2 : 0,
+  );
+  // Von Hand eingestellte Höhen: Geht es über mehrere Teile bergauf, läuft die Steigung durch.
+  const manualSlopes = acrossJoints((before, after) => {
+    if (before === after || !flexibility[before] || !flexibility[after]) return 0;
+    const first = track[before].lift / pieceLength(track[before]);
+    const second = track[after].lift / pieceLength(track[after]);
+    return first * second > 0 ? (2 * first * second) / (first + second) : 0;
   });
 
-  /** Baut die Strecke mit den gewünschten Anhebungen [{ pieceIndex, height }] samt Rampen. */
+  /** Baut die Strecke mit den gewünschten Anhebungen [{ pieceIndex, height, style }] samt Rampen. */
   const buildWith = (raises) => {
     const heights = Array(count + 1).fill(0);
-    for (const { pieceIndex, height } of raises) {
-      heights[pieceIndex] = Math.max(heights[pieceIndex], height);
-      heights[pieceIndex + 1] = Math.max(heights[pieceIndex + 1], height);
-    }
-    const joinEnds = () => {
-      if (isClosed) heights[0] = heights[count] = Math.max(heights[0], heights[count]);
-    };
-    // Höhen vorwärts und rückwärts auslaufen lassen. Mehrere Runden, weil Rampen über den Start reichen können.
-    for (let round = 0; round < 3; round++) {
-      for (let i = 0; i < count; i++) heights[i + 1] = Math.max(heights[i + 1], heights[i] - maxClimb[i]);
-      joinEnds();
-      for (let i = count - 1; i >= 0; i--) heights[i] = Math.max(heights[i], heights[i + 1] - maxClimb[i]);
-      joinEnds();
+    const slopes = Array(count + 1).fill(0);
+    for (const { pieceIndex, height, style } of raises) {
+      const raiseStart = rampDistances[pieceIndex];
+      const raiseEnd = rampDistances[pieceIndex + 1];
+      for (let joint = 0; joint <= count; joint++) {
+        // Auf einer geschlossenen Strecke darf die Rampe über den Start hinweg laufen.
+        const at = rampDistances[joint];
+        let uphill = joint <= pieceIndex ? raiseStart - at : Infinity;
+        let downhill = joint > pieceIndex ? at - raiseEnd : Infinity;
+        if (isClosed && joint <= pieceIndex) downhill = at + lapDistance - raiseEnd;
+        if (isClosed && joint > pieceIndex) uphill = raiseStart + lapDistance - at;
+        const ramp = rampAt(Math.min(uphill, downhill), height, style);
+        if (ramp.height <= heights[joint]) continue;
+        heights[joint] = ramp.height;
+        slopes[joint] = (uphill < downhill ? 1 : -1) * ramp.slope * jointFlexibility[joint];
+      }
     }
 
     const raisedTrack = track.map((piece, i) => {
       const lift = piece.lift + heights[i + 1] - heights[i];
-      return { ...piece, lift: Math.abs(lift) > 0.01 ? lift : 0 };
+      return {
+        ...piece,
+        lift: Math.abs(lift) > 0.01 ? lift : 0,
+        startSlope: manualSlopes[i] + slopes[i],
+        endSlope: manualSlopes[i + 1] + slopes[i + 1],
+      };
     });
     const poses = trackPoses(raisedTrack, heights[0]);
     const points = samplePoints(raisedTrack, poses);
-    const averageHeight = heights.reduce((sum, height) => sum + height, 0) / (count + 1);
     return {
       track: raisedTrack,
+      heights,
       poses,
       points,
       raises,
       conflicts: findConflicts(raisedTrack, points, isClosed),
-      cost: Math.max(...heights) * 3 + averageHeight, // niedrige, kurze Brücken bevorzugen
     };
   };
 
@@ -262,38 +363,89 @@ function addBridges(track) {
 
   const startRaises = [...deepest]
     .sort(([a], [b]) => a - b)
-    .map(([pieceIndex, z]) => ({ pieceIndex, height: -z }));
-  let current = buildWith(startRaises);
-  let best = current;
+    .map(([pieceIndex, z]) => ({ pieceIndex, height: -z, style: RAMP_STYLES[0] }));
 
   const heightsNear = (points, pieceIndex, [x, y]) =>
     points
       .filter((p) => p.pieceIndex === pieceIndex && Math.hypot(p.position[0] - x, p.position[1] - y) < 150)
       .map((p) => p.position[2]);
 
-  // Schritt für Schritt die Anhebung wählen, die am meisten Engstellen löst.
-  for (let attempt = 0; attempt < 24 && current.conflicts.length; attempt++) {
-    let next = null;
-    for (const { position, pieceIndexes } of current.conflicts.slice(0, 4)) {
-      const [first, second] = pieceIndexes;
-      for (const [upper, lower] of [[first, second], [second, first]]) {
-        const upperHeights = heightsNear(rawPoints, upper, position);
-        if (!upperHeights.length) continue;
-        const lowerHeight = Math.max(0, ...heightsNear(current.points, lower, position));
-        const height = lowerHeight + BRIDGE_CLEARANCE - Math.min(...upperHeights);
-        const candidate = buildWith([...current.raises, { pieceIndex: upper, height }]);
-        const isBetter =
-          !next ||
-          candidate.conflicts.length < next.conflicts.length ||
-          (candidate.conflicts.length === next.conflicts.length && candidate.cost < next.cost);
-        if (isBetter) next = candidate;
+  const stages = [...new Set(track.map(buildOrder))].sort((a, b) => a - b);
+  const stageOf = ({ pieceIndexes }) => Math.max(...pieceIndexes.map((i) => buildOrder(track[i])));
+
+  /**
+   * Spielt den Bau nach: erst die ältesten Teile, dann die nächsten. So stehen alte Brücken schon fest,
+   * wenn neuere Teile dazukommen. styles sind die erlaubten Rampen, die sanfteste zuerst.
+   */
+  const planBridges = (styles) => {
+    let current = buildWith(startRaises);
+    let unsolvable = 0;
+    for (const stage of stages) {
+      // Engstellen, an denen nur bis hierher gebaute Teile beteiligt sind, die neuesten zuerst
+      const conflictsIn = ({ conflicts }) =>
+        conflicts.filter((conflict) => stageOf(conflict) <= stage).sort((a, b) => stageOf(b) - stageOf(a));
+      // Niedrige, kurze und sanfte Brücken bevorzugen
+      const costOf = ({ heights, raises }) => {
+        const built = heights.filter((_, i) => i === 0 || buildOrder(track[i - 1]) <= stage);
+        const averageHeight = built.reduce((sum, height) => sum + height, 0) / built.length;
+        const steepness = raises.reduce((sum, { style }) => sum + RAMP_STYLES.indexOf(style), 0);
+        return Math.max(...built) * 3 + averageHeight + steepness * 400;
+      };
+
+      // Schritt für Schritt die Anhebung wählen, die am meisten Engstellen löst.
+      let best = current;
+      for (let attempt = 0; attempt < 24 && conflictsIn(current).length > unsolvable; attempt++) {
+        let next = null;
+        for (const { position, pieceIndexes } of conflictsIn(current).slice(0, 4)) {
+          /** Hebt ein Teil über das andere und merkt sich den besten Versuch. true, wenn es etwas bringt. */
+          const tryRaising = (upper, lower, style) => {
+            const upperHeights = heightsNear(rawPoints, upper, position);
+            if (!upperHeights.length) return false;
+            const lowerHeight = Math.max(0, ...heightsNear(current.points, lower, position));
+            const height = lowerHeight + BRIDGE_CLEARANCE - Math.min(...upperHeights);
+            const candidate = buildWith([...current.raises, { pieceIndex: upper, height, style }]);
+            const conflictsSaved = next && conflictsIn(next).length - conflictsIn(candidate).length;
+            if (!next || conflictsSaved > 0 || (conflictsSaved === 0 && costOf(candidate) < costOf(next))) {
+              next = candidate;
+            }
+            return conflictsIn(candidate).length < conflictsIn(current).length;
+          };
+
+          const [older, newer] = [...pieceIndexes].sort(
+            (a, b) => buildOrder(track[a]) - buildOrder(track[b]),
+          );
+          const isSameAge = buildOrder(track[older]) === buildOrder(track[newer]);
+          // Erst sanfte Rampen, steilere nur bei Platznot
+          let isSolved = false;
+          for (const style of styles) {
+            isSolved = tryRaising(newer, older, style);
+            if (isSameAge) isSolved = tryRaising(older, newer, style) || isSolved;
+            if (isSolved) break;
+          }
+          // Das ältere Teil weicht nur, wenn es mit dem neueren nicht geht, etwa weil das ein Looping ist.
+          if (!isSolved && !isSameAge) styles.some((style) => tryRaising(older, newer, style));
+        }
+        if (!next || costOf(next) > 6000) break; // höher wäre keine Brücke mehr, sondern ein Aussichtsturm
+        current = next;
+        if (conflictsIn(current).length < conflictsIn(best).length) best = current;
       }
+      current = best;
+      unsolvable = conflictsIn(current).length;
     }
-    if (!next || next.cost > 6000) break; // höher wäre keine Brücke mehr, sondern ein Aussichtsturm
-    current = next;
-    if (current.conflicts.length < best.conflicts.length) best = current;
+    return current;
+  };
+
+  // Lange, sanfte Rampen können sich gegenseitig im Weg sein. Dann zählt: lieber steil als gar nicht.
+  let current = planBridges(RAMP_STYLES);
+  if (current.conflicts.length) {
+    const steepPlan = planBridges(RAMP_STYLES.slice(-1));
+    if (steepPlan.conflicts.length < current.conflicts.length) current = steepPlan;
   }
-  return { ...best, isClosed, rawPoses };
+
+  const overbentPieces = current.track.flatMap((piece, i) =>
+    flexibility[i] && isOverbent(piece) ? [i] : [],
+  );
+  return { ...current, isClosed, rawPoses, overbentPieces };
 }
 
 /**
@@ -313,8 +465,8 @@ function laneOffset(piece, progress) {
 function surfacePose(start, piece, progress, previousPiece, nextPiece) {
   const pose = poseWithin(start, piece, progress);
 
-  if (piece.lift && pose.up[2] > 0.999) {
-    const slope = (piece.lift * 6 * progress * (1 - progress)) / pieceLength(piece); // Ableitung von smoothStep
+  const slope = slopeWithin(piece, progress);
+  if (slope && pose.up[2] > 0.999) {
     const length = Math.hypot(1, slope);
     const [forwardX, forwardY] = pose.forward;
     pose.forward = [forwardX / length, forwardY / length, slope / length];

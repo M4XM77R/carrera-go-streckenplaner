@@ -5,7 +5,7 @@ Streckenplaner für die Carrera GO im Browser, ohne Installation und ohne Anmeld
 ## Was er kann
 
 - **Bestand:** eintragen, was in der Kiste liegt, und sehen, was übrig bleibt oder fehlt
-- **Bauen in 3D:** Loopings, Wallrides, Steilkurven, Sprünge und automatische Brücken
+- **Bauen in 3D:** Loopings, Wallrides, Steilkurven, Sprünge und automatische Brücken, bei denen das Neue dem Bestehenden ausweicht
 - **Vorschläge:** Strecke schließen, neue Layouts erfinden, lohnende Zukäufe finden
 - **Rennen ansehen:** zwei verschieden starke Computer fahren gegeneinander, dazu Rundenzeit und Spurvergleich
 - **Aufbauhilfe:** die Strecke Teil für Teil durchgehen
@@ -46,7 +46,7 @@ Alle Maße sind in Millimetern. Ein neues Teil kommt in `PARTS` in `js/parts.js`
 
 ## Genauigkeit
 
-Fahrphysik und einige Maße (Looping-Radius, Sprung, Spurwechsel, Engstelle) sind Schätzwerte. Abweichende Maße lassen sich in der App eintragen.
+Brücken bekommen Rampen mit begrenzter Steigung und begrenztem Biegeradius (`RAMP_STYLES` in `js/geometry.js`). Diese Grenzen, die Fahrphysik und einige Maße (Looping-Radius, Sprung, Spurwechsel, Engstelle) sind Schätzwerte. Abweichende Maße lassen sich in der App eintragen.
 
 ## Hinweise
 

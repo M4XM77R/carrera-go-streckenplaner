@@ -116,7 +116,7 @@ function refresh() {
 
 function updateStatusBar() {
   const { track } = state;
-  const { points, rawPoses, raises, conflicts, isClosed } = scene.layout;
+  const { points, rawPoses, raises, conflicts, isClosed, overbentPieces } = scene.layout;
   const end = rawPoses.at(-1);
   const gap = Math.hypot(end.x, end.y, end.z);
 
@@ -143,6 +143,11 @@ function updateStatusBar() {
   if (height > 20) entries.push(fact(formatNumber(height / 10, 0), 'cm hoch'));
   if (isBelowFloor(points)) entries.push(badge('Taucht in den Teppich'));
   if (raises.length) entries.push('<span>Brücke automatisch</span>');
+  if (overbentPieces.length) {
+    const numbers = overbentPieces.slice(0, 3).map((i) => i + 1);
+    const more = overbentPieces.length > 3 ? ' und mehr' : '';
+    entries.push(badge(`Zu stark gebogen: Teil ${numbers.join(', ')}${more}`));
+  }
   if (conflicts.length) {
     entries.push(`<span>${conflicts.length} enge Stelle${conflicts.length > 1 ? 'n' : ''}</span>`);
   }
@@ -356,7 +361,11 @@ function removePiece() {
 
 function flipPiece() {
   if (editor.isBusy || editor.selectedIndex < 0) return;
-  applyChange(() => (state.track[editor.selectedIndex].side *= -1));
+  applyChange(() => {
+    const piece = state.track[editor.selectedIndex];
+    piece.side *= -1;
+    delete piece.order; // umgebaut zählt als neu gebaut
+  });
 }
 
 function liftPiece(change) {
@@ -364,6 +373,7 @@ function liftPiece(change) {
   if (editor.isBusy || !piece) return;
   applyChange(() => {
     piece.lift = clamp(piece.lift + change, -MAX_LIFT, MAX_LIFT);
+    delete piece.order;
   }, 'Alles dahinter geht mit. Ein späteres Teil in die andere Richtung bringt die Strecke zurück auf den Boden.');
 }
 

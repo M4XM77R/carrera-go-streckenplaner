@@ -476,7 +476,6 @@ label.field {
 label.field input {
   width: 84px;
 }
-ul,
 .plan {
   display: flex;
   gap: 6px;
@@ -505,6 +504,30 @@ textarea {
   background: none;
   font-weight: 400;
   text-align: left;
+}
+
+/* „Kurz erklärt“: Stichwort als eigene Zeile, darunter der Text in voller Breite */
+#helpList {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#helpList b {
+  display: block;
+}
+/* Maße: Beschriftung links, alle Felder rechts bündig untereinander */
+#measureInputs {
+  display: grid;
+  max-width: 400px;
+}
+#measureInputs label {
+  justify-content: space-between;
+  flex-wrap: nowrap;
+}
+#measureInputs input {
+  flex-shrink: 0;
 }
 
 /* Aufklapper */

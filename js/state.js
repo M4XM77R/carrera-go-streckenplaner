@@ -48,8 +48,18 @@ const takeSnapshot = () => {
   return JSON.stringify({ stock, track, measures, room, isSample });
 };
 
+/**
+ * Gibt allen Teilen ohne Nummer die nächste in der Baureihenfolge. Das passiert erst vor der nächsten
+ * Änderung, bis dahin gelten sie als neu. Brücken richten sich danach: Das neuere Teil weicht aus.
+ */
+function numberNewPieces() {
+  const nextOrder = Math.max(0, ...state.track.map(({ order }) => order ?? 0)) + 1;
+  for (const piece of state.track) piece.order ??= nextOrder;
+}
+
 /** Merkt sich den jetzigen Stand, bevor etwas geändert wird. */
 function rememberForUndo() {
+  numberNewPieces();
   undoStack.push(takeSnapshot());
   if (undoStack.length > MAX_UNDO) undoStack.shift();
   redoStack.length = 0;
@@ -81,11 +91,13 @@ const undo = () => restoreSnapshot(undoStack, redoStack);
 const redo = () => restoreSnapshot(redoStack, undoStack);
 
 /* ---------- Speicherformat ----------
- * Im Speicher und im Streckencode steht eine kompakte Form: Teile als [id, Richtung, Höhe],
+ * Im Speicher und im Streckencode steht eine kompakte Form: Teile als [id, Richtung, Höhe, Baureihenfolge],
+ * hinten darf etwas fehlen,
  * Maße als „len“, Kamera mit kurzen Namen. Sie muss gleich bleiben, damit alte Strecken laden.
  */
 
-function packPiece({ type, side, lift }) {
+function packPiece({ type, side, lift, order }) {
+  if (order) return [type, side, lift, order];
   if (lift) return [type, side, lift];
   return hasTwoDirections(PART_BY_ID[type]) ? [type, side] : [type];
 }
@@ -130,8 +142,10 @@ const validRoomSize = (value) => (Number(value) > 0 && isFinite(value) ? String(
 
 function unpackPiece(packed) {
   if (!Array.isArray(packed) || !Object.hasOwn(PART_BY_ID, packed[0])) return null;
-  const [type, side, lift] = packed;
-  return makePiece(type, side < 0 ? -1 : 1, clamp(Math.round(Number(lift)) || 0, -MAX_LIFT, MAX_LIFT));
+  const [type, side, lift, order] = packed;
+  const piece = makePiece(type, side < 0 ? -1 : 1, clamp(Math.round(Number(lift)) || 0, -MAX_LIFT, MAX_LIFT));
+  if (Number.isSafeInteger(order) && order > 0) piece.order = order;
+  return piece;
 }
 
 function unpackCamera(packed) {
