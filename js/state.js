@@ -180,7 +180,14 @@ function unpackPlans(packedPlans) {
 
 /* ---------- Browser-Speicher und Streckencode ---------- */
 
+let hasUserActed = false;
+for (const eventName of ['pointerdown', 'keydown', 'wheel', 'change']) {
+  addEventListener(eventName, () => (hasUserActed = true), { capture: true, once: true, passive: true });
+}
+
+/** Speichert erst nach der ersten Eingabe. Wer nur schaut, bekommt nichts in den Browser gelegt. */
 function saveToBrowser() {
+  if (!hasUserActed) return;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(packAll()));
   } catch {

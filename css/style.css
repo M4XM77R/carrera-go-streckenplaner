@@ -584,6 +584,47 @@ input[type="range"] {
   color: var(--soft);
 }
 
+#panels footer {
+  display: flex;
+  gap: 8px 20px;
+  max-width: 640px;
+  margin: 28px auto 0;
+  font-size: 14px;
+}
+#panels footer a {
+  padding: 12px 0;
+  color: var(--soft);
+}
+
+/* ---------- Impressum und Datenschutz: eine normale Seite, die scrollt ---------- */
+html:has(.text-page),
+.text-page {
+  height: auto;
+  overflow: visible;
+}
+.text-page main {
+  display: grid;
+  gap: 14px;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 16px max(16px, env(safe-area-inset-right)) 48px max(16px, env(safe-area-inset-left));
+}
+.text-page h1 {
+  font-size: 28px;
+  margin-top: 20px;
+}
+.text-page h2 {
+  font-size: 18px;
+  margin-top: 12px;
+}
+.text-page address {
+  font-style: normal;
+}
+.text-page a {
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
 /* ---------- Viel Breite: Bedienfeld links, Plan rechts. Gilt auch für quer gehaltene Handys. ---------- */
 @media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
   #app,
