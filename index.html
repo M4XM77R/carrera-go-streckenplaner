@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<title>Carrera GO Streckenplaner</title>
+<meta name="claude:search" content="Streckenplaner für die Slotcar-Rennbahn Carrera GO. Man trägt ein, wie viele Kurven, Geraden, Start-Ziel-Schienen und Rundenzähler man besitzt, baut die Strecke maßstäblich auf einem blauen Teppich in 3D, samt Looping, Wallride, automatischen Brücken und Sprung, exportiert die nötigen Stützen als Datei für Claude und 3D-Druck und sieht, was übrig bleibt oder fehlt. Schließt Strecken automatisch und schlägt Layouts und Zukäufe vor. Track planner, slot car layout designer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10182b);--ink:light-dark(#12161f,#f2f5fb);--soft:light-dark(#535b6b,#aeb8cc);--line:light-dark(#d8dce4,#2c3852);--btn:light-dark(#eceff5,#22304d);--carpet:light-dark(#2767d8,#163f8f);--weave:light-dark(#3473e2,#1b489e);--red:light-dark(#cf1626,#ff6b74);--ok:light-dark(#12161f,#f2f5fb)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Saira,"Arial Narrow",Arial,sans-serif}
+h1,h2{margin:0;line-height:1.1;text-wrap:balance}h1{font-size:30px;font-weight:800}h2{font-size:21px;font-weight:800}
+p{margin:0}.soft{color:var(--soft);font-size:14px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:8px;background:var(--btn);padding:0 14px;font-weight:600;cursor:pointer}
+button:hover{filter:brightness(.95)}button:disabled{opacity:.4;cursor:default}
+button.go{background:#cf1626;color:#fff}
+:focus-visible{outline:3px solid #ffb800;outline-offset:2px}
+input,select,textarea{font-size:16px;min-height:44px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:0 10px}
+main{display:grid;grid-template-columns:minmax(0,1fr)}
+#stage{position:sticky;top:0;z-index:2;background:var(--carpet);color:#fff;height:54vh;height:54svh;min-height:340px;overflow:hidden}
+#map{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;color:var(--weave);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#map:active{cursor:grabbing}
+#stats,#foot{z-index:1}#stage .bar button:disabled,#stage .bar button.go:disabled{opacity:1;background:#8fb0ec;color:#31508f}
+#stats{position:absolute;inset:0 0 auto;pointer-events:none;display:flex;flex-wrap:wrap;gap:2px 18px;padding:10px 16px 0;font-weight:500;font-size:15px}
+#stats b{font-weight:800;font-size:20px;font-variant-numeric:tabular-nums}
+#stats .state{background:#fff;color:#12161f;border-radius:6px;padding:2px 10px;font-weight:600;align-self:center}
+#stats .state.bad{background:#cf1626;color:#fff}
+#foot{position:absolute;inset:auto 0 0;pointer-events:none}#foot>*{pointer-events:auto}
+.bar{display:flex;flex-wrap:wrap;gap:6px;padding:8px 16px 12px}
+#stage .bar button{background:#fff;color:#12161f}#stage .bar button.go{background:#cf1626;color:#fff}
+#msg{pointer-events:none!important;margin:0 16px;width:fit-content;max-width:calc(100% - 32px);padding:6px 12px;border-radius:8px;background:#12161f;color:#fff;font-weight:500;font-size:15px;line-height:1.3}#msg:empty{display:none}
+aside{padding:20px 16px 48px;display:grid;gap:28px;align-content:start}
+section{display:grid;gap:12px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 128px 94px;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.head{border:0;padding:0;font-size:14px;color:var(--soft)}
+.row strong{display:block;font-weight:600;line-height:1.2}
+.row .left{display:block;font-size:14px;color:var(--soft)}.row .miss{color:var(--red);font-weight:600}
+.step{display:grid;grid-template-columns:40px 1fr 40px}
+.step button{padding:0;font-size:20px;border-radius:8px 0 0 8px}.step button:last-child{border-radius:0 8px 8px 0}
+.step input{width:100%;padding:0;text-align:center;border-radius:0;border-inline:0;font-weight:600;appearance:textfield;-moz-appearance:textfield}
+.step input::-webkit-inner-spin-button{display:none}
+.add{display:flex;gap:6px}.add button{flex:1;padding:0;display:grid;place-items:center}
+.add svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:8}
+.wrap{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+label.f{display:flex;gap:8px;align-items:center;flex-wrap:wrap}label.f input{width:84px}
+ul,ol{margin:0;padding-left:1.4em}ol{columns:2;column-gap:24px;font-size:15px}li{break-inside:avoid}
+.plan{display:flex;gap:6px;align-items:center;border-top:1px solid var(--line);padding-top:8px}.plan span{flex:1;overflow-wrap:anywhere}
+textarea{width:100%;height:84px;padding:8px 10px;font-size:16px}
+summary{min-height:44px;cursor:pointer;font-weight:600;display:flex;align-items:center}summary::before{content:"+";width:1.2em;font-weight:800}details[open] summary::before{content:"–"}
+.pc{cursor:pointer}
+.mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.mods button{text-align:left;padding:10px 12px;display:grid;align-content:start;gap:3px;line-height:1.25}
+.mods small{font-size:14px;font-weight:400;color:var(--soft)}
+ol button{min-height:0;background:none;padding:3px 0;font-weight:400;text-align:left}ol button:hover{text-decoration:underline}
+h3{margin:0;font-size:17px;font-weight:600}
+@media(min-width:900px){main{grid-template-columns:420px minmax(0,1fr);height:100vh}aside{order:-1;overflow-y:auto;padding:24px 20px 48px}#stage{height:100vh;position:relative}#stats{padding-top:20px}}
+@media(max-width:899px){#stage .bar{flex-wrap:nowrap;overflow-x:auto}#stage .bar button{flex:none}}
+</style></head><body>
+<main>
+<div id="stage">
+ <div id="stats" aria-live="polite"></div>
+ <canvas id="map" role="img" aria-label="Streckenplan in 3D"></canvas>
+ <div id="foot"><div id="msg" role="status"></div>
+ <div class="bar">
+  <button id="bClose" class="go">Strecke schließen</button>
+  <button id="bUndo">Rückgängig</button><button id="bRedo">Wiederholen</button>
+  <button id="bView">Von oben</button><button id="bFit">Einpassen</button><button id="bPost" aria-pressed="false">Stützen zeigen</button>
+  <button id="bUp">Anheben</button><button id="bDown">Absenken</button><button id="bFlip">Umdrehen</button><button id="bDel">Entfernen</button>
+  <button id="bClear">Alles abbauen</button>
+ </div></div>
+</div>
+<aside>
+ <section>
+  <h1>Carrera GO Streckenplaner</h1>
+  <p>Trag ein, was in deiner Kiste liegt, und tipp rechts auf ein Teil, um es anzubauen. Tippst du vorher auf eine Schiene im Plan, kommt das neue Teil direkt dahinter. Kreuzt sich die Strecke, baue ich von selbst eine Brücke.</p>
+  <p class="soft">Drehen mit einem Finger, zoomen und schieben mit zweien. Am Rechner: ziehen, Mausrad, Umschalttaste plus ziehen.</p>
+  <p class="soft" id="sample">Die Stückzahlen sind ein Beispiel. Überschreib sie mit deinen.</p>
+  <div><div class="row head"><span>Teil</span><span>Habe ich</span><span>Einbauen</span></div><div id="rows"></div></div>
+  <div class="wrap"><button id="bZero">Bestand auf null</button></div>
+  <p id="rest" style="font-weight:600"></p>
+ </section>
+<section>
+  <h2>Stunts und verrückte Ideen</h2>
+  <p>Ein Tipp baut den Stunt an der gewählten Stelle ein. Ist deine Strecke schon geschlossen, suche ich eine Stelle, an der sie geschlossen bleibt.</p>
+  <div class="mods" id="mods"></div>
+  <p class="soft">Looping-Teile sind einspurig: Ein zweispuriges Viertel braucht 2, ein Looping 8. Eine Packung reicht also für einen Looping oder zwei Wallrides. Jedes Teil passt auch einzeln an jedes andere, Kurven an der Wand und über Kopf inklusive.</p>
+  <h3>Ganze Strecken</h3>
+  <div class="mods" id="full"></div>
+  <p class="soft">Ich rechne Geometrie, keine Fliehkraft. Wand und Brücke brauchen Stützen oder Klebeband, und das Auto braucht Schwung. Erst mal mit dem Zweitwagen testen.</p>
+ </section>
+ <section>
+  <h2>Lass den Planer grübeln</h2>
+  <div class="wrap"><button id="bSuggest" class="go">Neue Strecke vorschlagen</button><button id="bMore">Reste einbauen</button><button id="bBuy">Was lohnt sich dazu?</button></div>
+  <label class="f" for="rw">Platz in cm <input id="rw" type="number" min="0" placeholder="Länge" aria-label="Platz Länge in cm"> × <input id="rh" type="number" min="0" placeholder="Breite" aria-label="Platz Breite in cm"></label>
+  <p class="soft">Leer heißt: Das Wohnzimmer gehört komplett dir. Liegen Looping-Teile in der Kiste, baut der Vorschlag auch Loopings und Wallrides ein.</p>
+  <div id="buy"></div>
+ </section>
+ <section>
+  <h2>Stützen mit Claude bauen</h2>
+  <p id="supInfo"></p>
+  <p>Der Export enthält den Auftrag an Claude, die Lage aller Schienen und jede Stelle, die in der Luft hängt: mit Nummer, Höhe, Neigung und dem, was darunter durchfährt.</p>
+  <div class="wrap"><button id="bMd" class="go">Auftrag als Datei</button><button id="bStl">3D-Modell (STL)</button><button id="bCp">Auftrag kopieren</button></div>
+  <p class="soft">Auftrag in einen Claude-Chat geben, am besten zusammen mit dem STL. Miss vorher eine Schiene von unten und wie deine Stützen einrasten. Diese Maße kenne ich nicht, und der Auftrag bittet Claude, danach zu fragen.</p>
+  <textarea id="exp" hidden readonly aria-label="Auftrag zum Kopieren"></textarea>
+ </section>
+ <section>
+  <h2>Gespeicherte Strecken</h2>
+  <form id="save" class="wrap"><input id="pname" placeholder="Name der Strecke" aria-label="Name der Strecke" style="flex:1"><button>Speichern</button></form>
+  <div id="plans"></div>
+  <details><summary>Auf ein anderes Gerät mitnehmen</summary><p class="soft">Gespeichert wird in diesem Browser. Kopier den Code und füg ihn auf dem anderen Gerät hier ein.</p>
+  <textarea id="code" aria-label="Streckencode"></textarea><div class="wrap"><button id="bCopy">Code kopieren</button><button id="bLoad">Code laden</button></div></details>
+ </section>
+ <section><details><summary>Bauanleitung Teil für Teil</summary><ol id="steps"></ol></details>
+ <details><summary>Maße prüfen</summary>
+  <p>Diese Teile fallen je nach Set verschieden aus, und für Looping, Sprung, Spurwechsel und Engstelle habe ich keine verlässlichen Herstellermaße gefunden. Einmal Lineal dranhalten, hier eintragen, dann stimmt auch der Plan.</p>
+  <div class="wrap" id="lens" style="margin-top:10px"></div>
+  <p class="soft" style="margin-top:10px">Gerechnet wird mit 114 mm Schienenbreite und dem Mittelradius 171 mm für Radius 1, 285 mm für Radius 2. Radius 2 ist aus dem Raster abgeleitet. Bis 12 mm Spalt gelten als geschlossen, so viel Spiel haben die Stecker meist. Kein offizielles Produkt von Carrera.</p></details></section>
+</aside>
+</main>
+<script>
+const T=[
+ {id:'c90',n:'Kurve 90°',r:171,a:90},{id:'c45',n:'Kurve 45°',r:171,a:45},
+ {id:'s342',n:'Lange Gerade',l:342,d:'342 mm'},{id:'s114',n:'Kurze Gerade',l:114,d:'114 mm'},
+ {id:'start',n:'Start-Ziel',l:114},{id:'count',n:'Rundenzähler',l:114},
+ {id:'v90',n:'Looping-Teil',v:1,d:'Viertel, einspurig'},{id:'loop',n:'Looping komplett',d:'aus 8 Looping-Teilen',nost:1},
+ {id:'b45',n:'Steilkurve 45°',r:171,a:45,bank:1},{id:'k2',n:'Kurve 45° groß',r:285,a:45,d:'Radius 2'},
+ {id:'jump',n:'Sprung-schanze',l:456},{id:'cross',n:'Kreuzung',l:342,d:'zählt ab 2 Durchfahrten'},
+ {id:'swap',n:'Spurwechsel',l:342},{id:'narrow',n:'Engstelle',l:342},
+ {id:'s171',n:'Halbe Gerade',l:171,d:'171 mm'},{id:'s100',n:'Ausgleich',l:100,d:'100 mm'},{id:'own',n:'Sonderteil',l:342}];
+T.forEach(t=>t.n=t.n.replace('-sch','sch'));
+const B=Object.fromEntries(T.map(t=>[t.id,t])),TOL=12,RAD=Math.PI/180,STK=T.filter(t=>!t.nost),DIR=t=>t.r||t.v||t.id==='loop';
+const LENN={start:'Start-Ziel Länge',count:'Rundenzähler Länge',jump:'Sprung gesamt',swap:'Spurwechsel Länge',narrow:'Engstelle Länge',own:'Sonderteil Länge',v90:'Looping Radius',loop:'Looping seitlicher Versatz'};
+const SAMPLE={stock:{c90:6,c45:4,s342:4,s114:4,start:1,count:1,v90:8,b45:0,k2:0,jump:0,cross:0,swap:0,narrow:0,s171:0,s100:0,own:0},len:{start:114,count:114,jump:456,swap:342,narrow:342,own:342,v90:171,loop:114},room:['',''],sample:true,cam:null,
+ track:[['start'],['s342'],['v90',1],['c90',1],['c90',1],['v90',1],['count'],['s342'],['c90',1],['c90',1]]};
+let S=structuredClone(SAMPLE),sel=-1,undo=[],redo=[],plans=[],busy=false;
+const $=i=>document.getElementById(i),mod=(a,n)=>((a%n)+n)%n;
+const L=id=>S.len[id]??B[id].l, cls=id=>B[id].r?`c${B[id].r}_${B[id].a}`:'s'+L(id);
+
+/* ---------- Geometrie ----------
+   Lage = Punkt p, Fahrtrichtung f, Flächennormale u. Dadurch darf jedes Teil
+   auch an der Wand oder über Kopf weitergehen. x rechts, y nach vorn, z hoch. */
+const ad=(a,b,k)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const mix=(a,x,b,y)=>[a[0]*x+b[0]*y,a[1]*x+b[1]*y,a[2]*x+b[2]*y],ease=q=>q*q*(3-2*q);
+function at(P,t,q=1){const b=B[t[0]],s=t[1]||1,{f,u}=P;let p=P.p,F=f,U=u;
+ if(b.r){const A=b.a*q*RAD,r=cr(u,f);p=ad(ad(p,f,b.r*Math.sin(A)),r,s*b.r*(1-Math.cos(A)));F=mix(f,Math.cos(A),r,s*Math.sin(A))}
+ else if(b.v||t[0]==='loop'){const R=S.len.v90,A=(b.v?90:360)*q*RAD,w=b.v?s:1;p=ad(ad(p,f,R*Math.sin(A)),u,w*R*(1-Math.cos(A)));
+  if(!b.v)p=ad(p,cr(u,f),s*S.len.loop*ease(q));F=mix(f,Math.cos(A),u,w*Math.sin(A));U=mix(u,Math.cos(A),f,-w*Math.sin(A))}
+ else p=ad(p,f,L(t[0])*q);
+ if(t[2])p=[p[0],p[1],p[2]+t[2]*ease(q)];return{p,f:F,u:U}}
+function tag(P){P.x=P.p[0];P.y=P.p[1];P.z=P.p[2];P.flat=P.u[2]>.999;P.h=P.flat?mod(Math.round(Math.atan2(P.f[1],P.f[0])/RAD/45)*45,360):-1;return P}
+const ORIGIN=tag({p:[0,0,0],f:[1,0,0],u:[0,0,1]});
+function poses(tr,z0=0){const o=[z0?tag({...ORIGIN,p:[0,0,z0]}):ORIGIN];for(const t of tr)o.push(tag(at(o[o.length-1],t)));return o}
+const closedP=ps=>{const e=ps[ps.length-1];return ps.length>3&&e.h===0&&Math.hypot(e.x,e.y)<=TOL&&Math.abs(e.z)<=TOL};
+const plen=([id])=>B[id].r?B[id].r*B[id].a*RAD:id==='v90'?S.len.v90*Math.PI/2:id==='loop'?Math.hypot(S.len.v90*Math.PI*2,S.len.loop):L(id);
+function points(tr,ps){const o=[];let d=0;tr.forEach((t,i)=>{const len=plen(t),n=Math.ceil(len/38);
+  for(let k=0;k<n;k++){const f=(k+.5)/n,q=at(ps[i],t,f);o.push([q.p[0],q.p[1],q.p[2],d+len*f,q.u,i])}d+=len});o.total=d;return o}
+function hits(tr,ps,pts,closed){const g=new Map,out=[],C=128;pts.forEach((p,i)=>{const X=Math.floor(p[0]/C),Y=Math.floor(p[1]/C);
+  for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const q of g.get((X+a)*9973+Y+b)||[]){const o=pts[q];if(o[5]===p[5])continue;
+   const d=Math.abs(p[3]-o[3]),w=pts.total-d;if(d<180||(closed&&w<180)||(!closed&&w<330))continue;
+   const v=[p[0]-o[0],p[1]-o[1],p[2]-o[2]],D=dot(v,v);if(D>16000)continue;const m=dot(v,p[4]),n=dot(v,o[4]);
+   if(Math.abs(m)>=68||Math.abs(n)>=68||D-m*m>=11236||D-n*n>=11236)continue;
+   if(tr[p[5]][0]==='cross'&&tr[o[5]][0]==='cross')continue;
+   const x=[(p[0]+o[0])/2,(p[1]+o[1])/2,(p[2]+o[2])/2];if(!out.some(h=>Math.hypot(h[0]-x[0],h[1]-x[1],h[2]-x[2])<230))out.push([...x,p[5],o[5]])}
+  const k=X*9973+Y;g.has(k)?g.get(k).push(i):g.set(k,[i])});return out}
+function size(pts,rot){const c=Math.cos(rot*RAD),s=Math.sin(rot*RAD);let a=1e9,b=-1e9,e=1e9,f=-1e9;
+ for(const p of pts){const x=p[0]*c-p[1]*s,y=p[0]*s+p[1]*c;a=Math.min(a,x);b=Math.max(b,x);e=Math.min(e,y);f=Math.max(f,y)}
+ return pts.length?[b-a+114,f-e+114]:[0,0]}
+function fits(pts){const r=S.room.map(v=>+v*10);if(!r[0]&&!r[1])return true;const[a,b]=r.map(v=>v||1e9);return[0,45].some(g=>{const[w,h]=size(pts,g);return w<=a&&h<=b||w<=b&&h<=a})}
+/* Brücken: hebt an Kreuzungen eine der beiden Fahrbahnen an und legt davor und dahinter flache Rampen */
+const DECK=80;
+function bridge(tr){const raw=poses(tr),n=tr.length,cl=closedP(raw),cap=tr.map((t,i)=>raw[i].flat&&!B[t[0]].v&&t[0]!=='loop'&&t[0]!=='jump'?Math.min(90,plen(t)*.3):0);
+ const make=bumps=>{const A=Array(n+1).fill(0);for(const[c,H]of bumps){A[c]=Math.max(A[c],H);A[c+1]=Math.max(A[c+1],H)}
+  for(let r=0;r<3;r++){for(let i=0;i<n;i++)A[i+1]=Math.max(A[i+1],A[i]-cap[i]);if(cl)A[0]=A[n]=Math.max(A[0],A[n]);for(let i=n;i--;)A[i]=Math.max(A[i],A[i+1]-cap[i]);if(cl)A[0]=A[n]=Math.max(A[0],A[n])}
+  const o=tr.map((t,i)=>{const z=(t[2]||0)+A[i+1]-A[i];return Math.abs(z)>.01?[t[0],t[1]||1,z]:DIR(B[t[0]])?[t[0],t[1]]:[t[0]]}),ps=poses(o,A[0]),pts=points(o,ps);
+  return{tr:o,ps,pts,hs:hits(o,ps,pts,cl),bumps,cost:Math.max(...A)*3+A.reduce((a,b)=>a+b,0)/(n+1)}};
+ const low={};if(n)points(tr,raw).forEach(p=>{if(p[2]<-6)low[p[5]]=Math.min(low[p[5]]||0,p[2])});raw.forEach((p,i)=>{if(i&&p.z<-6)low[i-1]=Math.min(low[i-1]||0,p.z)});
+ let cur=make(Object.entries(low).map(([c,z])=>[+c,-z])),best=cur;
+ for(let k=0;k<24&&cur.hs.length;k++){let next=null;for(const h of cur.hs.slice(0,4))for(const[c,o]of[[h[3],h[4]],[h[4],h[3]]]){
+   const zo=Math.max(...cur.pts.filter(p=>p[5]===o&&Math.hypot(p[0]-h[0],p[1]-h[1])<150).map(p=>p[2]),0),zc=Math.min(...points(tr,raw).filter(p=>p[5]===c&&Math.hypot(p[0]-h[0],p[1]-h[1])<150).map(p=>p[2]),1e4);
+   if(zc>9e3)continue;const m=make([...cur.bumps,[c,zo+DECK-zc]]);if(!next||m.hs.length<next.hs.length||m.hs.length===next.hs.length&&m.cost<next.cost)next=m}
+  if(!next||next.cost>6000)break;cur=next;if(cur.hs.length<best.hs.length)best=cur}
+ best.closed=cl;best.raw=raw;return best}
+const sunk=pts=>pts.some(p=>p[2]<-6);
+/* flacher Schritt für den Löser */
+function step(p,m){const c=Math.cos(p.h*RAD),q=Math.sin(p.h*RAD);let f=m.l||0,w=m.w||0,h=p.h;
+ if(m.r){f=m.r*Math.sin(m.a*RAD);w=m.s*m.r*(1-Math.cos(m.a*RAD));h=mod(h+m.s*m.a,360)}
+ return{x:p.x+f*c-w*q,y:p.y+f*q+w*c,h}}
+
+/* ---------- Löser ---------- */
+const key=(h,x,y)=>((h/45)*4096+x+2048)*4096+y+2048;
+const SOLVE=STK.filter(t=>!t.v&&t.id!=='cross');
+function classStock(st){const o={};for(const t of SOLVE)if(st[t.id]>0)o[cls(t.id)]=(o[cls(t.id)]||0)+st[t.id];if(st.v90>=8)o.loop=Math.floor(st.v90/8);return o}
+function table(av){const mv=[];for(const k in av){if(k[0]==='s')mv.push({k,l:+k.slice(1)});else for(const s of[1,-1]){if(k==='loop')mv.push({k,w:s*S.len.loop,s});else{const[r,a]=k.slice(1).split('_').map(Number);mv.push({k,r,a,s})}}}
+ const all=[],map=new Map,cap=mv.length>8?4:5;
+ (function rec(p,seq,cnt){if(seq.length){const e={p,seq,cnt};all.push(e);const k=key(p.h,Math.round(p.x/TOL),Math.round(p.y/TOL));map.has(k)?map.get(k).push(e):map.set(k,[e])}
+  if(seq.length>=cap)return;const last=seq[seq.length-1];
+  mv.forEach(m=>{if((cnt[m.k]||0)>=av[m.k]||last&&last.l&&m.l&&m.l>last.l)return;rec(step(p,m),[...seq,m],{...cnt,[m.k]:(cnt[m.k]||0)+1})})})({x:0,y:0,h:0},[],{});
+ return{all,map,zero:all.filter(e=>!e.p.h)}}
+function look(tb,x,y,h){const X=Math.round(x/TOL),Y=Math.round(y/TOL),o=[];if(Math.abs(X)>2000||Math.abs(Y)>2000)return o;
+ for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(const e of tb.map.get(key(h,X+a,Y+b))||[])if(Math.hypot(e.p.x-x,e.p.y-y)<=TOL)o.push(e);return o}
+function turn(x,y,h){const c=Math.cos(h*RAD),s=Math.sin(h*RAD);return[x*c-y*s,x*s+y*c]}
+function used(tr){const o={};for(const[id]of tr)o[id]=(o[id]||0)+1;const v=(o.v90||0)*2+(o.loop||0)*8;if(v)o.v90=v;delete o.loop;if(o.cross)o.cross=Math.ceil(o.cross/2);return o}
+function leftOf(tr,st){const u=used(tr),o={};for(const t of STK)o[t.id]=(st[t.id]||0)-(u[t.id]||0);return o}
+const ORDER=['start','count','jump','swap','narrow','b45','own',...SOLVE.map(t=>t.id)].filter((x,i,a)=>a.indexOf(x)===i),BASE=['c90','c45','s342','s114','k2','s171','s100'];
+function real(seq,pool,over){const o=[];for(const m of seq){
+  if(m.k==='loop'){if(pool.v90<8&&!over)return null;pool.v90-=8;o.push(['loop',m.s]);continue}
+  let id=ORDER.find(i=>pool[i]>0&&cls(i)===m.k);if(!id){if(!over)return null;id=BASE.find(i=>cls(i)===m.k);if(!id)return null}pool[id]--;o.push(m.r?[id,m.s]:[id])}return o}
+function surplus(pool){const has=classStock(pool),av={...has};for(const k of['c90','c45','s342','s114'])av[cls(k)]=(av[cls(k)]||0)+4;return av}
+/* von der Wand oder Decke zurück auf den Boden */
+function land(tr,over){const ps=poses(tr),e=ps[ps.length-1];if(e.flat)return[];const pool=leftOf(tr,S.stock),mv=[['c90',1],['c90',-1],['c45',1],['c45',-1],['s342'],['s114'],['v90',1],['v90',-1]];let q=[[e,[]]];
+ for(let d=0;d<5;d++){const n=[];for(const[p,sq]of q)for(const t of mv){const r=at(p,t);if(r.p[2]<-6||r.p[2]>1500)continue;const s=[...sq,t];
+   if(!over){const u=used(s);if(Object.keys(u).some(k=>u[k]>pool[k]))continue}
+   if(r.u[2]>.999&&r.p[2]<=90){const all=[...tr,...s],a=poses(all),pt=points(all,a);if(!sunk(pt)&&hits(all,a,pt,false).length<=hits(tr,ps,points(tr,ps),false).length)return s;continue}
+   if(d<4)n.push([r,s])}q=n.slice(0,20000)}
+ return null}
+function findClose(over,extra=0){const down=land(S.track,over);if(!down)return[];const tr=[...S.track,...down];let r=closeFrom(tr,over,extra);if(r.length||extra)return r;
+ /* weit weg: erst wenden und lange Geraden zurück, dann schließen */
+ const e=poses(tr).at(-1),k=Math.floor(Math.hypot(e.x,e.y)/342),left=leftOf(tr,S.stock);if(k<2)return r;
+ for(const d of[0,1,2])for(const s of[1,-1]){const n=Math.max(1,k-d);if(!over&&(left.s342<n||left.c90<2))continue;r=closeFrom([...tr,['c90',s],['c90',s],...Array.from({length:n},()=>['s342'])],over);if(r.length)return r}
+ return[]}
+function closeFrom(tr,over,extra=0){const ps=poses(tr),e=ps[ps.length-1],pool=leftOf(tr,S.stock),has=classStock(pool),av=over?surplus(pool):has;
+ const tb=table(av),[gx,gy]=turn(-e.x,-e.y,-e.h),gh=mod(-e.h,360),c=[],need=Math.ceil(Math.abs(e.z)/60-.2);
+ const miss=cnt=>{let n=0;for(const k in cnt)n+=Math.max(0,cnt[k]-(has[k]||0));return n},ok=s=>s.filter(m=>m.k!=='loop').length>=need;
+ if(Math.hypot(gx,gy)<=TOL&&!gh&&!need)c.push({seq:[],m:0});
+ for(const b of look(tb,gx,gy,gh))if(ok(b.seq))c.push({seq:b.seq,m:miss(b.cnt)});
+ const end=performance.now()+700;
+ for(const a of tb.all){if(performance.now()>end)break;const[x,y]=turn(gx-a.p.x,gy-a.p.y,-a.p.h);
+  for(const b of look(tb,x,y,mod(gh-a.p.h,360))){const cnt={...a.cnt};let good=1;for(const k in b.cnt){cnt[k]=(cnt[k]||0)+b.cnt[k];if(cnt[k]>av[k])good=0}
+   const seq=[...a.seq,...b.seq];if(good&&ok(seq))c.push({seq,m:miss(cnt)})}}
+ const lp=q=>q.seq.filter(m=>m.k==='loop').length;
+ c.sort((a,b)=>a.m-b.m||lp(a)-lp(b)||a.seq.length-b.seq.length);
+ const base=hits(tr,ps,points(tr,ps),false).length,out=[],seen=new Set;
+ for(const q of c.slice(0,2500)){const add=real(q.seq,{...pool},over);if(!add)continue;
+  if(need){const f=add.filter(t=>t[0]!=='loop');let rest=e.z;f.forEach((t,i)=>{const z=Math.round(rest/(f.length-i));if(t.length<2)t[1]=1;t[2]=-z;rest-=z})}
+  const n=[...tr,...add],k=JSON.stringify(n);if(seen.has(k))continue;seen.add(k);
+  const r=rate(n,base+extra);if(r!=null)out.push({tr:n,m:q.m});if(out.length>=12)break}
+ return out}
+function rate(tr,maxHits=0){const ps=poses(tr);if(!closedP(ps))return null;const pts=points(tr,ps);if(!fits(pts)||sunk(pts)||hits(tr,ps,pts,true).length>maxHits)return null;
+ const u=used(tr);return tr.length+(u.start?4:0)+(u.count?2:0)+(u.v90||0)*1.2+pts.total/3000}
+const rnd=n=>Math.floor(Math.random()*n);
+function splice2(tr,i,k,a,j,b){const o=[...tr];if(i>=j){o.splice(i,k,...a);o.splice(j,0,...b)}else{o.splice(j,0,...b);o.splice(i,k,...a)}return o}
+function pairAt(tr,i){const a=tr[i],b=tr[i+1];return b&&a[0]==='c90'&&b[0]==='c90'&&a[1]===b[1]&&!a[2]&&!b[2]}
+function mutate(tr,tb,st,keep){const ps=poses(tr),n=tr.length,w=Math.random();
+ if(w<.08&&leftOf(tr,st).v90>=4){const c=tr.map((_,i)=>i).filter(i=>pairAt(tr,i)&&ps[i].flat);if(c.length){const i=c[rnd(c.length)];return[...tr.slice(0,i),['v90',1],tr[i],tr[i+1],['v90',1],...tr.slice(i+2)]}}
+ if(!keep&&w<.45){const i=rnd(n),k=1+rnd(Math.min(4,n-i)),a=ps[i],b=ps[i+k];if(!a.flat||!b.flat||Math.abs(a.z-b.z)>1)return null;const[x,y]=turn(b.x-a.x,b.y-a.y,-a.h),c=look(tb,x,y,mod(b.h-a.h,360));if(!c.length)return null;
+  const head=tr.slice(0,i),tail=tr.slice(i+k),m=real(c[rnd(c.length)].seq,leftOf([...head,...tail],st));return m&&[...head,...m,...tail]}
+ if(!tb.zero.length)return null;const A=tb.zero[rnd(tb.zero.length)],i=rnd(n+1);if(!ps[i].flat)return null;const[vx,vy]=turn(A.p.x,A.p.y,ps[i].h);
+ for(let t=0;t<8;t++){const j=rnd(n+1);if(!ps[j].flat)continue;const[x,y]=turn(-vx,-vy,-ps[j].h),c=look(tb,x,y,0);if(!c.length)continue;
+  const E=c[rnd(c.length)],pool=leftOf(tr,st),a=real(A.seq,pool),b=a&&real(E.seq,pool);if(b)return splice2(tr,i,0,a,j,b)}
+ return null}
+function circle(st){for(const pair of[['c90','c45','b45'],['k2']]){let g=360;const o=[];for(const id of pair)for(let i=0;i<(st[id]||0)&&B[id].a<=g;i++){o.push([id,1]);g-=B[id].a}if(!g)return o}return null}
+const nap=()=>new Promise(r=>setTimeout(r));
+async function climb(start,st,ms,keep){const tb=table(classStock(keep?leftOf(start,st):st));await nap();
+ const base=keep?(()=>{const p=poses(start);return hits(start,p,points(start,p),true).length})():0;
+ let best=start,bs=rate(start,base)??-1,cur=best,cs=bs,t0=performance.now(),tick=t0,lastUp=t0;
+ while(performance.now()-t0<ms){const c=mutate(cur,tb,st,keep);if(c){const r=rate(c,base);if(r!=null&&(r>=cs||Math.random()<Math.exp((r-cs)*2.5))){cur=c;cs=r;if(r>bs+.01){best=c;bs=r;lastUp=performance.now()}}}
+  const now=performance.now();if(now-lastUp>500){cur=Math.random()<.5?best:start;cs=rate(cur,base)??-1;lastUp=now}
+  if(now-tick>40){await nap();tick=performance.now()}}
+ return{tr:best,score:bs}}
+
+/* ---------- Stunts ---------- */
+const V=['v90',1],c=(s=1,z)=>z?['c90',s,z]:['c90',s],k=(s=1)=>['c45',s],LG=['s342'],g=['s114'],hoch=z=>['s342',1,z],rep=(n,...a)=>Array.from({length:n},()=>structuredClone(a)).flat();
+const MODS=[ /* u:1 = Kehre, ersetzt in geschlossenen Strecken zwei 90°-Kurven */
+ {n:'Wallride',d:'Hoch an die Wand, wenden, wieder runter',u:1,t:[V,c(),c(),V]},
+ {n:'Langer Wallride',d:'Ein Stück an der Wand entlang',u:1,t:[V,c(),LG,c(),V]},
+ {n:'Steilwand extrem',d:'Erst senkrecht hoch, oben wenden',u:1,t:[V,LG,c(),c(),LG,V]},
+ {n:'Wandwelle',d:'S-Kurven quer über die Wand',u:1,t:[V,c(),k(-1),c(),k(-1),c(),V]},
+ {n:'Wandslalom',d:'Hoch, runter, hoch: dreimal an der Wand',u:1,t:[V,LG,c(),c(),c(-1),c(-1),c(),c(),LG,V]},
+ {n:'Looping',d:'Der Klassiker',t:[['loop',1]]},
+ {n:'Doppel-Looping',d:'Zwei direkt hintereinander',t:[['loop',1],['loop',1]]},
+ {n:'Überkopf-Bahn',d:'Halber Looping, dann Kurven kopfüber',t:[V,V,k(),g,k(-1),V,V]},
+ {n:'Parkhaus-Wendel',d:'Spirale hoch, Brücke, Spirale runter',t:[...rep(4,c(1,24)),LG,g,...rep(4,c(1,-24))]},
+ {n:'Achterbahn-Hügel',d:'Zwei Buckel auf Stützen',t:[hoch(60),hoch(-60),hoch(60),hoch(-60)]},
+ {n:'Sprung',d:'Mit Anlauf und Landebahn',t:[g,['jump'],LG]},
+ {n:'S-Schikane',d:'Links, rechts, rechts, links',t:[k(-1),k(),k(),k(-1)]}];
+const FULL=[
+ {n:'Wallride-Arena',d:'Oval mit Steilwand an beiden Enden',t:rep(2,g,LG,V,c(),c(),V)},
+ {n:'Brücken-Acht',d:'Eine Acht mit Überführung',t:[LG,g,c(1,30),c(1,30),g,c(1,30),hoch(0),c(-1,-30),c(-1,-30),c(-1,-30)]},
+ {n:'Kreuzungs-Acht',d:'Eine Acht auf einer Ebene, viel Glück',t:[['cross'],g,c(),c(),g,c(),['cross'],c(-1),c(-1),c(-1)]},
+ {n:'Looping-Duell',d:'Auf jeder Seite ein Looping',t:rep(2,g,LG,['loop',1],LG,c(),c())},
+ {n:'Steilkurven-Oval',d:'Nur Vollgas, Kurven geneigt',t:rep(2,g,LG,...rep(4,['b45',1]))},
+ {n:'Totaler Wahnsinn',d:'Looping, Steilwand und Hügel in einer Runde',t:[g,LG,['loop',1],LG,V,LG,c(),c(),LG,V,hoch(60),hoch(-60),g,c(),g,c()]}];
+function dress(tr){const o=structuredClone(tr).map(t=>t[2]===0?[t[0]]:t);for(const id of['start','count']){const i=o.findIndex(t=>!B[t[0]].r&&!t[2]&&/^s\d/.test(t[0])&&cls(t[0])===cls(id));if(i>=0)o[i]=[id]}return o}
+/* Stunt so einsetzen, dass eine geschlossene Strecke geschlossen bleibt */
+function fitMod(M){const tr=S.track,ps=poses(tr),n=tr.length,cut=M.u?2:0,end=performance.now()+2500;
+ const want=sel>=0?sel+1:n,idx=Array.from({length:n+1},(_,i)=>i).filter(i=>ps[i].flat&&(!M.u||pairAt(tr,i))).sort((a,b)=>Math.abs(a-want)-Math.abs(b-want));
+ for(const over of[false,true]){let tb=null;for(const i of idx){const mods=M.u?[M.t.map(t=>B[t[0]].r?[t[0],t[1]*tr[i][1]]:t)]:[M.t,M.t.map(t=>B[t[0]].r||t[0]==='loop'?[t[0],-t[1],...t.slice(2)]:t)];
+  for(const m of mods){if(performance.now()>end)return null;const a=poses([...tr.slice(0,i),...m]),e=a[a.length-1],q=ps[i+cut],vx=e.x-q.x,vy=e.y-q.y,bare=[...tr.slice(0,i),...m,...tr.slice(i+cut)],left=leftOf(bare,S.stock);
+   if(!over&&Object.values(left).some(v=>v<0))continue;
+   if(Math.hypot(vx,vy)<1){if(rate(bare)!=null)return{tr:bare,i,over};continue}
+   tb||=table(over?surplus(left):classStock(left));
+   for(let j=0;j<=n;j++){if(!ps[j].flat||(cut&&j>i&&j<i+cut))continue;const[x,y]=turn(-vx,-vy,-ps[j].h);let tries=0;
+    for(const E of look(tb,x,y,0).sort((a,b)=>a.seq.length-b.seq.length)){if(tries++>5)break;const b=real(E.seq,{...left},over);if(!b)continue;const o=splice2(tr,i,cut,m,j,b);if(rate(o)!=null)return{tr:o,i:i+(j<=i?b.length:0),over}}}}}}
+ /* beide Kehren gleich bauen, dann passt die Breite wieder */
+ if(M.u){const us=[];for(let i=0;i<n;i++){if(!ps[i].flat)continue;if(pairAt(tr,i))us.push([i,2,tr[i][1]]);else if(tr[i][0]==='v90'&&tr[i][1]>0&&pairAt(tr,i+1)&&tr[i+3]?.[0]==='v90'&&tr[i+3][1]>0)us.push([i,4,tr[i+1][1]])}
+  for(let a=0;a<us.length;a++)for(let b=a+1;b<us.length;b++){const[x,y]=[us[a],us[b]];if(x[0]+x[1]>y[0])continue;const m=q=>M.t.map(t=>B[t[0]].r?[t[0],t[1]*q]:[...t]),o=[...tr.slice(0,x[0]),...m(x[2]),...tr.slice(x[0]+x[1],y[0]),...m(y[2]),...tr.slice(y[0]+y[1])];
+   if(rate(o)!=null)return{tr:o,i:0,over:Object.values(leftOf(o,S.stock)).some(v=>v<0)}}}
+ return null}
+
+/* ---------- Zustand ---------- */
+const snap=()=>JSON.stringify({stock:S.stock,track:S.track,len:S.len,sample:S.sample});
+function change(f,msg){undo.push(snap());if(undo.length>200)undo.shift();redo=[];f();variants=null;say(msg||'');draw()}
+function back(a,b){if(!a.length)return;b.push(snap());Object.assign(S,JSON.parse(a.pop()));sel=-1;variants=null;say('');draw()}
+const say=t=>$('msg').textContent=t;
+function store(){try{localStorage.setItem('go-planer',JSON.stringify({S,plans}))}catch{}}
+const lenOk=(k,v)=>k==='loop'?Math.min(230,Math.max(0,Math.round(v===''||v==null||isNaN(v)?114:+v))):k==='v90'?Math.min(400,Math.max(100,Math.round(+v)||171)):Math.min(1500,Math.max(30,Math.round(+v)||SAMPLE.len[k]));
+function clean(o){if(!o||!Array.isArray(o.track))return null;const n=structuredClone(SAMPLE);n.sample=!!o.sample;
+ for(const t of STK)n.stock[t.id]=Math.min(99,Math.max(0,Math.floor(+o.stock?.[t.id]||0)));
+ for(const k in n.len)n.len[k]=lenOk(k,o.len?.[k]);
+ n.track=o.track.filter(t=>Array.isArray(t)&&Object.hasOwn(B,t[0])).slice(0,300).map(([id,s,z])=>{const t=DIR(B[id])?[id,s<0?-1:1]:[id];z=Math.max(-90,Math.min(90,Math.round(+z||0)));if(z){if(t.length<2)t[1]=1;t[2]=z}return t});
+ const c=o.cam,num=v=>typeof v==='number'&&isFinite(v);if(c&&['yaw','tilt','k','w','h'].every(k=>num(c[k]))&&c.k>0&&c.w>0&&c.h>0&&Array.isArray(c.t)&&c.t.length===3&&c.t.every(num))n.cam={yaw:c.yaw,tilt:Math.min(90,Math.max(10,c.tilt)),k:c.k,t:[...c.t],w:c.w,h:c.h};return n}
+const cnt=(n,id)=>n+' × '+B[id].n;
+let variants=null,vi=0;
+
+/* ---------- Zeichnen ---------- */
+/* Kamera: bleibt stehen, bis jemand sie bewegt. k = Pixel je mm, t = Blickpunkt */
+const DEFCAM={yaw:208,tilt:36};let W=0,H=0,cm={},G=null,showPost=false;const cv=$('map'),cx2=cv.getContext('2d');
+function lens(){const{yaw,tilt,k,t}=S.cam,y=yaw*RAD,q=tilt*RAD;cm={c:Math.cos(y),s:Math.sin(y),q:Math.sin(q),o:Math.cos(q),k,x:0,y:0};const p=px(t);cm.x=W/2-p[0];cm.y=midY()-p[1]}
+const midY=()=>(70+H-footH())/2,footH=()=>innerWidth<900?76:130;
+function px(v){const a=v[0]*cm.c-v[1]*cm.s,b=v[0]*cm.s+v[1]*cm.c;return[a*cm.k+cm.x,(b*cm.q-v[2]*cm.o)*cm.k+cm.y,b*cm.o+v[2]*cm.q]}
+function fitCam(){const c=S.cam||{...DEFCAM};S.cam={yaw:c.yaw,tilt:c.tilt,k:1,t:[0,0,0],w:W,h:H};lens();let a=1e9,b=-1e9,d=1e9,e=-1e9,lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
+ for(const v of G.box){const p=px(v);a=Math.min(a,p[0]);b=Math.max(b,p[0]);d=Math.min(d,p[1]);e=Math.max(e,p[1]);v.forEach((x,i)=>{lo[i]=Math.min(lo[i],x);hi[i]=Math.max(hi[i],x)})}
+ const mid=lo.map((x,i)=>(x+hi[i])/2),pt=px(mid);S.cam.t=mid;S.cam.k=Math.min(1.2,(W-40)/(b-a+150),(H-footH()-90)/(e-d+130));lens();pan((pt[0]-(a+b)/2)*S.cam.k,(pt[1]-(d+e)/2)*S.cam.k)}
+function pan(dx,dy){const c=S.cam,a=-dx/c.k,b=-dy/c.k/Math.max(.35,cm.q);c.t[0]+=a*cm.c+b*cm.s;c.t[1]+=-a*cm.s+b*cm.c;lens()}
+/* zoomt nur heraus, wenn das neue Ende sonst außerhalb läge */
+function contain(vs){lens();let f=1;const cy=midY(),hw=W/2-24,hh=(H-footH()-70)/2;for(const v of vs){const p=px(v);f=Math.min(f,hw/Math.max(1,Math.abs(p[0]-W/2)),hh/Math.max(1,Math.abs(p[1]-cy)))}if(f<1){S.cam.k*=Math.max(.05,f);lens()}}
+const sideways=(F,d,h=0)=>ad(ad(F.p,cr(F.u,F.f),d),F.u,h),flo=v=>[v[0],v[1],0];
+function frame(P,t,q,pre,nxt){const b=B[t[0]],F=at(P,t,q);
+ if(t[2]&&F.u[2]>.999){const d=t[2]*6*q*(1-q)/plen(t),n=Math.hypot(1,d),f=F.f;F.f=[f[0]/n,f[1]/n,d/n];F.u=[-f[0]*d/n,-f[1]*d/n,1/n]}
+ if(b.bank){const s=t[1],same=o=>o&&B[o[0]].bank&&o[1]===s,w=ease(Math.min(1,same(pre)?1:q*3,same(nxt)?1:(1-q)*3)),A=.42*w,r=cr(F.u,F.f);F.p=ad(F.p,F.u,57*Math.sin(A));F.u=mix(F.u,Math.cos(A),r,s*Math.sin(A))}
+ if(t[0]==='jump'){const h=q<.3?46*(q/.3)**2:q>.6?46*((1-q)/.4)**2:46;F.p=ad(F.p,F.u,h)}return F}
+/* Geometrie einmal je Umbau, danach nur noch projizieren */
+function ribbon(P,t,i,tr){const b=B[t[0]],n=b.r?Math.max(5,b.a/9)|1:b.v?9:t[0]==='loop'?33:Math.ceil(L(t[0])/(t[2]?45:75))|1,o=[],pre=tr[i-1],nxt=tr[i+1];
+ let a=frame(P,t,0,pre,nxt);for(let j=0;j<n;j++){const q0=j/n,q1=(j+1)/n,e=frame(P,t,q1,pre,nxt),m=frame(P,t,(j+.5)/n,pre,nxt);
+  if(t[0]==='jump'&&q0>=.28&&q1<=.62){a=e;continue}
+  const ln=[],fl=[],w=Math.round((1-Math.abs(m.u[2]))*16),line=(d,col,wd,f=()=>d)=>ln.push([sideways(a,f(q0)),sideways(e,f(q1)),col,wd]);
+  if(b.r)line(-t[1]*50,j%2?'#fff':'#e01e2e',11);
+  const lanes=t[0]==='swap'?[q=>28.5*Math.cos(Math.PI*ease(q)),q=>-28.5*Math.cos(Math.PI*ease(q))]:t[0]==='narrow'?[1,-1].map(z=>q=>z*(28.5-15*Math.min(1,3*Math.sin(Math.PI*q)**2))):[()=>28.5,()=>-28.5];
+  for(const f of lanes)line(0,'#b9c0cb',11,f);for(const f of lanes)line(0,'#090b0f',4,f);
+  if(t[0]==='narrow'&&j>0&&j<n-1){line(48,'#ffe04a',12);line(-48,'#ffe04a',12)}
+  if(j===(n>>1)){if(t[0]==='cross')for(const d of[-28.5,28.5])ln.push([ad(sideways(m,-57),m.f,d),ad(sideways(m,57),m.f,d),'#b9c0cb',8]);
+   const box=(x,y,w,h,f)=>fl.push([[[x,y],[x+w,y],[x+w,y+h],[x,y+h]].map(([p,q])=>ad(sideways(m,q),m.f,p)),f]);
+   if(t[0]==='start')for(let r=0;r<8;r++)for(let c=0;c<2;c++)box((c-1)*13,-52+r*13,13,13,(r+c)%2?'#111':'#fff');
+   if(t[0]==='count')box(-14,-57,28,114,'#ffe04a');if(t[0]==='own')box(-8,-50,16,100,'#8fd0ff')}
+  const quad=[sideways(a,-57),sideways(e,-57),sideways(e,57),sideways(a,57)];
+  o.push({m,i,quad,edge:[sideways(a,-56),sideways(e,-56),sideways(a,56),sideways(e,56)],col:`rgb(${35+w},${39+w},${47+w})`,ln,fl,end:j===n-1,sh:m.p[2]>14?quad.map(flo):null});a=e}
+ return o}
+/* Stellwände hinter Wandfahrten */
+function walls(segs){const o=[];let g=null;for(const{m,i}of segs){if(!B[S.track[i][0]].v&&S.track[i][0]!=='loop'&&Math.abs(m.u[2])<.05){const ax=[-m.u[1],m.u[0],0],x=dot(m.p,ax);if(!g||dot(g.u,m.u)<.99){g={u:m.u,ax,lo:x,hi:x,z:0,d:dot(m.p,m.u)};o.push(g)}g.lo=Math.min(g.lo,x);g.hi=Math.max(g.hi,x);g.z=Math.max(g.z,m.p[2])}else if(m.u[2]>.9)g=null}
+ return o.map(w=>{const at=(x,z)=>{const p=ad(ad([0,0,0],w.ax,x),w.u,w.d-14);p[2]=z;return p};return{u:w.u,c:[at(w.lo-85,0),at(w.hi+85,0),at(w.hi+85,w.z+95),at(w.lo-85,w.z+95)]}})}
+
+/* ---------- Stützen ---------- */
+const KIND={pfeiler:'Pfeiler',portal:'Portal über Fahrbahn',wand:'Wandhalter',looping:'Looping-Halter',kopf:'Überkopf-Halter',keil:'Steilkurven-Keil'};
+function supports(br){const{tr,ps,pts}=br,out=[];
+ const under=(x,y,z,r)=>pts.filter(p=>p[2]<z-30&&Math.hypot(p[0]-x,p[1]-y)<r),free=(x,y,z)=>!under(x,y,z,74).length;
+ const put=(i,q,art,x={})=>{const F=frame(ps[i],tr[i],q,tr[i-1],tr[i+1]);out.push({nr:'S'+(out.length+1),art,teil:i,F,...x})};
+ const pier=(i,q)=>{const t=tr[i],len=plen(t),hor=d=>{const F=frame(ps[i],t,d,tr[i-1],tr[i+1]),n=Math.hypot(F.f[0],F.f[1])||1,r=[-F.f[1]/n,F.f[0]/n];return{F,r,foot:a=>[F.p[0]+r[0]*a,F.p[1]+r[1]*a]}};
+  for(let s=0;s<=5;s++)for(const g of s?[-1,1]:[1]){const d=q+g*s*20/len;if(d<0||d>1)continue;const o=hor(d);if([-42,0,42].every(a=>free(...o.foot(a),o.F.p[2])))return put(i,d,'pfeiler',{fuss:[-40,40].map(a=>o.foot(a))})}
+  const o=hor(q),leg=s=>{for(let a=75;a<=330;a+=15)if(free(...o.foot(s*a),1e4))return s*a;return null},a=leg(-1),b=leg(1),u=under(o.F.p[0],o.F.p[1],o.F.p[2],130);
+  put(i,q,'portal',{fuss:[a,b].filter(v=>v!=null).map(v=>o.foot(v)),unten:[...new Set(u.map(p=>p[5]))],luft:o.F.p[2]-Math.max(0,...u.map(p=>p[2]))})};
+ if(tr.length&&!br.closed&&ps[0].z>8)pier(0,0);
+ tr.forEach((t,i)=>{const b=B[t[0]],len=plen(t),A=ps[i],E=ps[i+1];
+  if(t[0]==='loop'){for(const q of[.25,.5,.75])put(i,q,'looping');if(A.flat&&E.p[2]>8)pier(i,1);return}
+  if(b.v){put(i,.5,'looping');if(!E.flat)put(i,1,Math.abs(E.u[2])<.5?'wand':'kopf');else if(E.z>8)pier(i,1);return}
+  if(!A.flat){for(const q of len>300?[.33,.67,1]:len>180?[.5,1]:[1]){const F=at(A,t,q);put(i,q,Math.abs(F.u[2])<.5?'wand':'kopf')}return}
+  if(b.bank){put(i,.5,'keil')}
+  const hi=q=>at(A,t,q).p[2]>8;if(len>=250&&t[0]!=='jump'&&hi(.5))pier(i,.5);if(hi(1))pier(i,1)});
+ return out}
+const r1=v=>Math.round(v*10)/10,v3=(v,k=1)=>v.map(x=>Math.round(x*k)/k);
+function exportText(){const br=G.br,sup=G.sup,piece=([id,s],i)=>{const a=br.ps[i],e=br.ps[i+1];return{nr:i+1,art:nameOf(S.track[i]),von:v3(a.p),nach:v3(e.p),richtung:v3(a.f,1000),normale:v3(a.u,1000),laenge:Math.round(plen([id,s]))}};
+ const sp=s=>{const{F}=s,o={nr:s.nr,art:KIND[s.art],an_teil:s.teil+1,punkt:v3(F.p),hoehe:Math.round(F.p[2]),fahrtrichtung:v3(F.f,1000),normale:v3(F.u,1000)};
+  if(s.art==='pfeiler'||s.art==='portal'){o.laengsneigung_grad=r1(Math.asin(Math.max(-1,Math.min(1,F.f[2])))/RAD);o.fuesse_xy=s.fuss.map(f=>v3(f))}
+  if(s.art==='portal'){o.darunter_teile=s.unten.map(i=>i+1);o.abstand_zur_unteren_schiene=Math.round(s.luft)}
+  if(s.art==='keil'){o.querneigung_grad=r1(Math.acos(Math.min(1,F.u[2]))/RAD);o.hinweis='Neigung ist nur geschätzt, echte Steilkurve messen'}return o};
+ const c={};sup.forEach(s=>c[KIND[s.art]]=(c[KIND[s.art]]||0)+1);
+ return`# Stützen für meine Carrera-GO-Strecke
+
+Bitte entwirf mir druckbare 3D-Stützen für diese Autorennbahn (Maßstab 1:43). Die Strecke ist ${br.closed?'geschlossen':'noch offen'}, hat ${br.tr.length} Teile und ist ${r1(br.pts.total/1000)} m lang.
+
+## Was ich brauche
+${sup.length?Object.entries(c).map(([k,n])=>`- ${n} × ${k}`).join('\n'):'- Nach der Planung hängt nichts in der Luft.'}
+
+Jede Stelle steht unten unter "stuetzen", mit Nummer wie im Streckenplaner.
+
+## Frag mich zuerst
+1. Breite, Dicke und Unterseite der Schiene, und wie Stützen einrasten (Foto oder Messschieber-Maße).
+2. Bauraum des Druckers und Material.
+3. Ob an der Wand geschraubt oder geklebt werden darf oder ob ein freistehender Rahmen nötig ist.
+
+## So sind die Daten zu lesen
+- Alles in Millimetern. x und y liegen in der Bodenebene, z zeigt nach oben, z = 0 ist der Boden.
+- "punkt" liegt mittig auf der Unterseite der Schiene. "normale" zeigt zur Fahrbahn, also gehört die Stütze auf die Gegenseite.
+- "fahrtrichtung" ist die Längsachse der Schiene. Die Auflage muss quer dazu stehen.
+- Die Schiene ist 114 mm breit. Die Schienendicke ist NICHT eingerechnet.
+- "Pfeiler": zwei Füße unter der Schiene, Oberseite passend zur Längsneigung.
+- "Portal über Fahrbahn": darunter verläuft eine andere Schiene. Die Füße stehen neben ihr, "fuesse_xy" ist ein Vorschlag. Gibt es dort weniger als zwei Füße, ist eine Auslegerstütze nötig.
+- "Wandhalter", "Looping-Halter" und "Überkopf-Halter" greifen von der Rückseite und müssen auch Zug aushalten, nicht nur Gewicht.
+
+## Regeln für die Konstruktion
+- Kein Teil darf in die Fahrbahn ragen. Über jeder Fahrbahn etwa 60 mm frei lassen und die Fahrzeughöhe bei mir nachfragen.
+- Gleiche Höhen zu einem Modell zusammenfassen und die Stückzahl nennen. Ein parametrisches Modell ist ideal.
+- Breiter Fuß gegen Kippen. Zuerst einen kleinen Passtest für den Schienenclip drucken lassen.
+- Liefere STL oder 3MF und eine Liste, welche Stütze an welche Nummer gehört.
+
+## Annahmen im Plan
+- Looping-Radius ${S.len.v90} mm und seitlicher Versatz ${S.len.loop} mm sind Einstellwerte, bitte vor dem Druck bestätigen lassen.
+- Brücken haben ${DECK} mm Abstand von Schiene zu Schiene.
+- Die Stützenstellen folgen festen Regeln (Schienenstöße und Mitte langer Teile). Statik und Fliehkraft sind nicht berechnet.
+
+## Daten
+\`\`\`json
+{"einheit":"mm","schienenbreite":114,
+"stuetzen":[
+${sup.map(s=>JSON.stringify(sp(s))).join(',\n')}
+],
+"teile":[
+${S.track.map((t,i)=>JSON.stringify(piece(t,i))).join(',\n')}
+]}
+\`\`\`
+`}
+function exportStl(){const tri=[];for(const s of G.segs){const u=s.m.u,lo=s.quad,hi=s.quad.map(v=>ad(v,u,2)),f=(a,b,c,d)=>tri.push([a,b,c],[a,c,d]);f(hi[0],hi[1],hi[2],hi[3]);f(lo[3],lo[2],lo[1],lo[0]);for(let i=0;i<4;i++){const j=(i+1)%4;f(lo[i],lo[j],hi[j],hi[i])}}
+ const b=new ArrayBuffer(84+tri.length*50),d=new DataView(b);d.setUint32(80,tri.length,true);tri.forEach((t,i)=>{let o=84+i*50;const n=cr(ad(t[1],t[0],-1),ad(t[2],t[0],-1)),l=Math.hypot(...n)||1;for(const v of[n.map(x=>x/l),...t])for(const x of v){d.setFloat32(o,x,true);o+=4}});return b}
+
+/* ---------- Bild ---------- */
+let weave='#3473e2';const P2D=(c,pts)=>{c.beginPath();pts.forEach((v,i)=>{const p=px(v);i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])});c.closePath()};
+function stroke(a,b,col,w){const c=cx2,p=px(a),q=px(b);c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(q[0],q[1]);c.lineCap=col==='#b9c0cb'?'butt':'round';c.strokeStyle=col;c.lineWidth=Math.max(.5,w*cm.k);c.stroke()}
+function paint(){if(!G||!W||!S.cam)return;lens();const c=cx2,dpr=cv.width/W;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);c.lineCap='round';
+ /* Teppich */
+ {const inv=(X,Y)=>{const a=(X-cm.x)/cm.k,b=(Y-cm.y)/cm.k/cm.q;return[a*cm.c+b*cm.s,-a*cm.s+b*cm.c]},q=[inv(0,0),inv(W,0),inv(W,H),inv(0,H)],xs=q.map(p=>p[0]),ys=q.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);let st=100;while((x1-x0+y1-y0)/st>110)st*=2;
+  c.beginPath();const mv=(a,b)=>{const p=px(a),q=px(b);c.moveTo(p[0],p[1]);c.lineTo(q[0],q[1])};for(let x=Math.ceil(x0/st)*st;x<x1;x+=st)mv([x,y0,0],[x,y1,0]);for(let y=Math.ceil(y0/st)*st;y<y1;y+=st)mv([x0,y,0],[x1,y,0]);c.strokeStyle=weave;c.lineWidth=1.5;c.stroke()}
+ c.fillStyle='rgba(8,22,62,.34)';c.beginPath();for(const s of G.segs)if(s.sh){s.sh.forEach((v,i)=>{const p=px(v);i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])});c.closePath()}c.fill();
+ const view=[cm.s*cm.o,cm.c*cm.o,cm.q],wall=(w,a)=>{P2D(c,w.c);c.globalAlpha=a;c.fillStyle='#dce6f7';c.fill();c.globalAlpha=1;c.strokeStyle='#fff';c.lineWidth=Math.max(1,5*cm.k);c.stroke()};
+ for(const w of G.walls)if(dot(w.u,view)>0)wall(w,1);
+ const L0=G.items;for(const s of L0)s.z=px(s.m?s.m.p:s.top)[2]-(s.m?0:40);L0.sort((a,b)=>a.z-b.z);
+ for(const s of L0){if(!s.m){for(const[a,b,w]of s.bars)stroke(a,b,'#eef2f8',w);continue}
+  const up=dot(s.m.u,view)>.02,on=s.i===sel;s.q=s.quad.map(px);c.beginPath();s.q.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.fillStyle=up?on?'#846a00':s.col:on?'#a58a1c':'#7a8494';c.fill();c.strokeStyle=c.fillStyle;c.lineWidth=1;c.stroke();
+  const E=s.edge,ec=on?'#ffe04a':up?'#6a7280':'#5b6470',ew=on?10:4;stroke(E[0],E[1],ec,ew);stroke(E[2],E[3],ec,ew);
+  if(up){for(const l of s.ln)stroke(...l);for(const[q,f]of s.fl){P2D(c,q);c.fillStyle=f;c.fill()}}
+  if(s.end)stroke(s.quad[1],s.quad[2],'#8b94a3',3)}
+ for(const w of G.walls)if(dot(w.u,view)<=0)wall(w,.22);
+ if(G.from)stroke(...G.from,'#fff',14);
+ if(G.arrow){P2D(c,G.arrow);c.fillStyle='#ffe04a';c.fill();c.strokeStyle='#12161f';c.lineWidth=Math.max(1,5*cm.k);c.stroke()}
+ if(showPost){c.font='600 13px Saira,Arial,sans-serif';c.textAlign='center';c.textBaseline='middle';for(const s of G.sup){const p=px(s.F.p),w=c.measureText(s.nr).width+10;c.fillStyle='#fff';c.beginPath();c.rect(p[0]-w/2,p[1]-10,w,20);c.fill();c.fillStyle='#12161f';c.fillText(s.nr,p[0],p[1]+1)}}
+ if(!S.track.length){c.font='600 17px Saira,Arial,sans-serif';c.textAlign='center';c.fillStyle='#fff';c.fillText('Freie Bahn. Bau das erste Teil ein.',W/2,midY()-40)}}
+let raf=0;const repaint=()=>{raf||=requestAnimationFrame(()=>{raf=0;paint()})};
+function resize(){const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h||w===W&&h===H)return;const d=Math.min(2,devicePixelRatio||1);W=w;H=h;cv.width=Math.round(w*d);cv.height=Math.round(h*d);if(!G)return;
+ if(!S.cam)fitCam();else if(S.cam.w!==w||S.cam.h!==h){S.cam.k*=Math.min(w/S.cam.w,h/S.cam.h);S.cam.w=w;S.cam.h=h}paint()}
+const nameOf=t=>{const b=B[t[0]];return b.n+(b.v?(t[1]>0?' nach oben (2 Stück)':' nach unten (2 Stück)'):DIR(b)?(t[1]>0?' rechts':' links'):'')+(t[2]?`, ${Math.abs(t[2]/10).toLocaleString('de-DE')} cm ${t[2]>0?'hoch':'runter'}`:'')};
+function draw(){const tr=S.track;if(sel>=tr.length)sel=-1;const br=bridge(tr),{ps,pts,hs}=br,cl=br.closed,a0=size(pts,0),a1=size(pts,45),[w,h]=a0[0]*a0[1]<=a1[0]*a1[1]*1.02?a0:a1,e=br.raw[br.raw.length-1],E=ps[ps.length-1];
+ const top=Math.max(0,...pts.map(p=>p[2])),segs=br.tr.flatMap((t,i)=>ribbon(ps[i],t,i,br.tr)),wl=walls(segs),sup=supports(br),A=sel>=0?ps[sel+1]:E;
+ const bars=sup.map(s=>{const{F}=s;if(s.fuss){const z=F.p[2],l=s.fuss.map(f=>[[f[0],f[1],0],[f[0],f[1],s.art==='portal'?z-8:z],13]);if(s.art==='portal'&&l.length>1)l.push([l[0][1],l[1][1],13]);return{top:F.p,bars:l}}
+  if(s.art==='keil')return null;return{top:ad(F.p,F.u,-20),bars:[[sideways(F,-45,-8),sideways(F,45,-8),12],[F.p,ad(F.p,F.u,-34),16]]}}).filter(Boolean);
+ G={br,segs,sup,walls:wl,items:[...segs,...bars],from:!cl&&tr.length?[sideways(ps[0],-57),sideways(ps[0],57)]:null,
+  arrow:!cl||sel>=0?[ad(sideways(A,-36),A.f,18),ad(A.p,A.f,78),ad(sideways(A,36),A.f,18)]:null,box:[...pts.map(p=>p.slice(0,3)),...wl.flatMap(x=>x.c),ps[0].p,E.p]};
+ if(tr.length<2)G.box.push([-250,-250,0],[450,250,0]);if(W&&!S.cam)fitCam();
+ const ar=sup.reduce((o,s)=>(o[s.art]=(o[s.art]||0)+1,o),{}),ups=new Set(br.bumps.map(b=>b[0])).size;
+ $('supInfo').textContent=sup.length?`Diese Strecke braucht ${sup.length} ${sup.length>1?'Stützen':'Stütze'}: ${Object.keys(ar).map(k=>ar[k]+' × '+KIND[k]).join(', ')}.`:'Gerade liegt alles flach auf dem Boden. Nichts zu stützen, nichts zu drucken.';
+ for(const b of['bMd','bStl','bCp'])$(b).disabled=!tr.length;$('exp').hidden=true;
+ const gap=Math.hypot(e.x,e.y,e.z),low=sunk(pts),roomy=fits(pts),de=(n,d)=>n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
+ const left=leftOf(tr,S.stock),miss=STK.filter(t=>left[t.id]<0),rest=STK.filter(t=>left[t.id]>0);
+ const lab=cl?'Geschlossen':!tr.length?'Leer':gap<=TOL?'Treffen sich, aber verdreht':'Offen, Lücke '+de(gap/10,0)+' cm';
+ $('stats').innerHTML=`<span class="state${cl||!tr.length?'':' bad'}">${lab}</span><span><b>${de(pts.total/1000,2)}</b> m Strecke</span><span><b>${tr.length}</b> Teile</span><span><b>${de(w/10,0)} × ${de(h/10,0)}</b> cm Platz</span>`+(top>20?`<span><b>${de(top/10,0)}</b> cm hoch</span>`:'')+(low?'<span class="state bad">Taucht in den Teppich</span>':'')+(ups?`<span>Brücke automatisch</span>`:'')+(hs.length?`<span>${hs.length} enge Stelle${hs.length>1?'n':''}</span>`:'')+(roomy?'':'<span class="state bad">Passt nicht in deinen Platz</span>')+(tr.length&&!tr.some(t=>t[0]==='start')?'<span class="state bad">Start-Ziel fehlt</span>':'');
+ for(const t of STK){const n=left[t.id],r=$('l-'+t.id),f=$('n-'+t.id);r.textContent=n<0?-n+' fehlt'+(n<-1?'en':''):n?n+' übrig':S.stock[t.id]?'Alle verbaut':'Keine';r.className='left'+(n<0?' miss':'');if(document.activeElement!==f)f.value=S.stock[t.id];if(t.id in S.len&&!t.v)$('d-'+t.id).textContent=S.len[t.id]+' mm'}
+ for(const k in S.len)if(document.activeElement!==$('len-'+k))$('len-'+k).value=S.len[k];
+ $('rest').textContent=(miss.length?'Dafür brauchst du noch: '+miss.map(t=>cnt(-left[t.id],t.id)).join(', ')+'. ':'')+(rest.length?'Noch in der Kiste: '+rest.map(t=>cnt(left[t.id],t.id)).join(', ')+'.':miss.length?'':tr.length?'Alles verbaut. Kiste leer, Ehre voll.':'');
+ $('steps').innerHTML=tr.map((t,i)=>`<li><button data-go="${i}">${nameOf(t)}</button></li>`).join('');
+ $('sample').hidden=!S.sample;$('bUndo').disabled=!undo.length;$('bRedo').disabled=!redo.length;
+ $('bFlip').disabled=sel<0||!DIR(B[tr[sel][0]]);const tg=tr[sel<0?tr.length-1:sel],tp=br.raw[sel<0?tr.length-1:sel],can=tg&&tp.flat&&!B[tg[0]].v&&tg[0]!=='loop';$('bUp').disabled=!can||(tg[2]||0)>=90;$('bDown').disabled=!can||(tg[2]||0)<=-90;$('bDel').disabled=!tr.length;$('bClear').disabled=!tr.length;
+ $('bClose').disabled=busy||!tr.length||(cl&&!variants);$('bClose').textContent=variants?'Andere Variante':'Strecke schließen';
+ $('bSuggest').disabled=busy;$('bMore').disabled=$('bBuy').disabled=busy||!cl;
+ if(document.activeElement!==$('code'))$('code').value=btoa(JSON.stringify({stock:S.stock,track:S.track,len:S.len,room:S.room}));if(S.cam)$('bView').textContent=S.cam.tilt>80?'Schräg ansehen':'Von oben';paint();store()}
+function drawPlans(){$('plans').replaceChildren(...plans.map((p,i)=>{const d=document.createElement('div');d.className='plan';const s=document.createElement('span');s.textContent=p.name;
+  const a=document.createElement('button');a.textContent='Öffnen';a.onclick=()=>{change(()=>{S.track=structuredClone(p.track);Object.assign(S.len,p.len);sel=-1},'„'+p.name+'“ geöffnet. Dein Bestand bleibt, wie er ist.');show()};
+  const b=document.createElement('button');b.textContent='Löschen';b.onclick=()=>{plans.splice(i,1);drawPlans();store()};d.append(s,a,b);return d}))}
+function add(id,s){if(busy)return;change(()=>{const t=DIR(B[id])?[id,s]:[id];if(sel>=0)S.track.splice(++sel,0,t);else S.track.push(t)});if(G.arrow&&S.cam){contain(G.arrow);paint();store()}}
+const show=()=>{if(S.cam){contain(G.box);paint();store()}};
+
+/* ---------- Aufbau & Ereignisse ---------- */
+const ic=(t,s)=>{let d='M20 36V4';if(t.r)d=t.a===90?'M10 36A22 22 0 0 1 34 14':'M14 37A34 34 0 0 1 25 10';else if(t.v)d=s>0?'M4 34H12A20 20 0 0 0 32 14V4':'M4 8H12A20 20 0 0 1 32 28V37';else if(t.id==='loop')d='M4 35H20A12 12 0 1 0 12 30Q18 35 36 35';else if(t.id==='jump')d='M4 32Q12 32 17 20M26 20Q30 32 37 32';else if(t.id==='cross')d='M20 36V4M4 20H36';else if(t.id==='swap')d='M12 36C12 20 28 20 28 4M28 36C28 20 12 20 12 4';else if(t.id==='narrow')d='M10 36Q20 20 10 4M30 36Q20 20 30 4';
+ return`<svg viewBox="0 0 40 40" ${/swap|narrow|loop/.test(t.id)?'style="stroke-width:5"':''}><path d="${d}" ${s<0&&!t.v?'transform="matrix(-1 0 0 1 40 0)"':''}/></svg>`};
+const way=(t,s)=>t.v?(s>0?'nach oben':'nach unten'):s<0?'links':'rechts';
+$('rows').innerHTML=T.map(t=>`<div class="row"><div><strong>${t.n}</strong>${t.d||t.id in S.len?`<span class="soft" id="d-${t.id}">${t.d||''}</span> `:''}<span class="left" id="l-${t.id}"></span></div>${t.nost?'<span class="soft">Anzahl oben eintragen</span>':`<div class="step"><button data-st="${t.id}" data-v="-1" aria-label="${t.n}: einer weniger">−</button><input id="n-${t.id}" data-n="${t.id}" type="number" min="0" max="99" inputmode="numeric" aria-label="${t.n}: Anzahl"><button data-st="${t.id}" data-v="1" aria-label="${t.n}: einer mehr">+</button></div>`}<div class="add">${DIR(t)?[t.v?1:-1,t.v?-1:1].map(s=>`<button data-add="${t.id}" data-s="${s}" aria-label="${t.n} ${way(t,s)} einbauen" title="${way(t,s)}">${ic(t,s)}</button>`).join(''):`<button data-add="${t.id}" aria-label="${t.n} einbauen">${ic(t)}</button>`}</div></div>`).join('');
+const needs=t=>{const u=used(t);return Object.keys(u).map(i=>cnt(u[i],i)).join(', ')};
+const card=(m,i,k)=>`<button data-${k}="${i}">${m.n}<small>${m.d}</small><small>${needs(m.t)}</small></button>`;
+$('mods').innerHTML=MODS.map((m,i)=>card(m,i,'m')).join('');$('full').innerHTML=FULL.map((m,i)=>card({...m,t:dress(m.t)},i,'f')).join('');
+$('full').onclick=e=>{const b=e.target.closest('button');if(!b||busy)return;const m=FULL[b.dataset.f];change(()=>{S.track=dress(m.t);sel=-1},'„'+m.n+'“ steht. Was dir fehlt, ist in der Teileliste rot.');show()};
+$('mods').onclick=e=>{const b=e.target.closest('button');if(!b)return;const M=MODS[b.dataset.m];work('Ich baue „'+M.n+'“ ein …',async()=>{
+ const ps=poses(S.track),n=S.track.length,i=sel>=0?sel+1:n;
+ if(closedP(ps)){const r=fitMod(M);if(r)return change(()=>{S.track=structuredClone(r.tr);sel=-1},`„${M.n}“ ist drin und die Strecke bleibt geschlossen.`+(r.over?' Ein paar Teile fehlen dir dafür, sie stehen rot in der Liste.':''))}
+ if(!ps[i].flat)return say('Hier hängt die Strecke gerade an der Wand. Bring sie erst wieder auf den Boden oder wähl eine flache Stelle.');
+ change(()=>{S.track.splice(i,0,...structuredClone(M.t));if(sel>=0)sel+=M.t.length},closedP(ps)?`„${M.n}“ ist drin, aber die Strecke geht dadurch auf. Bau den Rest um oder mach es rückgängig.`:`„${M.n}“ ist drin.`)})};
+$('steps').onclick=e=>{const i=e.target.dataset.go;if(i!=null&&!busy){sel=+i;draw()}};
+$('lens').innerHTML=Object.keys(S.len).map(k=>`<label class="f" for="len-${k}">${LENN[k]} mm <input id="len-${k}" data-len="${k}" type="number" min="0" max="1500"></label>`).join('');
+const setStock=(id,v)=>change(()=>{S.stock[id]=Math.min(99,Math.max(0,Math.floor(v)||0));S.sample=false});
+$('rows').onclick=e=>{const b=e.target.closest('button');if(!b||busy)return;b.dataset.add?add(b.dataset.add,+b.dataset.s):setStock(b.dataset.st,S.stock[b.dataset.st]+ +b.dataset.v)};
+$('rows').onchange=e=>{const i=e.target.dataset.n;if(i&&!busy){setStock(i,+e.target.value);e.target.value=S.stock[i]}};
+$('rows').addEventListener('focusin',e=>e.target.dataset.n&&e.target.select());
+$('lens').onchange=e=>{const k=e.target.dataset.len;if(busy)return;change(()=>{S.len[k]=lenOk(k,e.target.value)});e.target.value=S.len[k]};
+const pick=i=>{if(busy)return;sel=i===sel?-1:i;say(sel<0?'':`${sel+1}. ${nameOf(S.track[sel])} gewählt. Neue Teile kommen direkt dahinter.`);draw()};
+function hitAt(x,y){let near=-1,d=26;for(let k=G.items.length;k--;){const s=G.items[k];if(!s.q)continue;let inn=false;for(let i=0,j=3;i<4;j=i++){const a=s.q[i],b=s.q[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])inn=!inn}if(inn)return s.i;const c=Math.hypot((s.q[0][0]+s.q[2][0])/2-x,(s.q[0][1]+s.q[2][1])/2-y);if(c<d){d=c;near=s.i}}return near}
+/* Gesten: ein Finger dreht, zwei Finger zoomen und schieben */
+const touch=new Map;let far=0,tap=null,saveT=0;const keep=()=>{clearTimeout(saveT);saveT=setTimeout(store,250)};
+function zoomAt(f,x,y){const c=S.cam,k=Math.min(6,Math.max(.03,c.k*f));f=k/c.k;pan((x-W/2)*(1/f-1)*1,(y-midY())*(1/f-1)*1);c.k=k;lens()}
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);touch.set(e.pointerId,[e.offsetX,e.offsetY]);if(touch.size===1){far=0;tap=[e.offsetX,e.offsetY]}else far=1};
+cv.onpointermove=e=>{const o=touch.get(e.pointerId);if(!o||!S.cam)return;const n=[e.offsetX,e.offsetY],c=S.cam;
+ if(touch.size===1){if(!far&&Math.hypot(n[0]-tap[0],n[1]-tap[1])<7)return;const dx=n[0]-o[0],dy=n[1]-o[1];far=1;if(e.shiftKey||e.buttons===2)pan(dx,dy);else{c.yaw=mod(c.yaw-dx*.45,360);c.tilt=Math.min(90,Math.max(10,c.tilt+dy*.35))}}
+ else if(touch.size===2){const q=[...touch].find(([i])=>i!==e.pointerId)[1],l0=Math.hypot(o[0]-q[0],o[1]-q[1]),l1=Math.hypot(n[0]-q[0],n[1]-q[1]);pan((n[0]-o[0])/2,(n[1]-o[1])/2);if(l0>10&&l1>10)zoomAt(l1/l0,(n[0]+q[0])/2,(n[1]+q[1])/2)}
+ touch.set(e.pointerId,n);repaint()};
+const lose=e=>{if(!touch.delete(e.pointerId))return;if(e.type==='pointerup'&&!far&&!touch.size)pick(hitAt(...tap));if(far){$('bView').textContent=S.cam.tilt>80?'Schräg ansehen':'Von oben';keep()}};
+cv.onpointerup=lose;cv.onpointercancel=lose;cv.onlostpointercapture=lose;cv.oncontextmenu=e=>e.preventDefault();
+cv.addEventListener('wheel',e=>{e.preventDefault();if(!S.cam)return;zoomAt(Math.exp(-Math.max(-80,Math.min(80,e.deltaY))*.003),e.offsetX,e.offsetY);repaint();keep()},{passive:false});
+const ro=new ResizeObserver(resize);ro.observe(cv);
+const hue=()=>{weave=getComputedStyle(cv).color;repaint()},mo=new MutationObserver(hue);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',hue);
+$('bFit').onclick=()=>{fitCam();paint();store()};
+$('bView').onclick=()=>{S.cam.tilt=S.cam.tilt>80?36:90;$('bView').textContent=S.cam.tilt>80?'Schräg ansehen':'Von oben';paint();store()};
+$('bPost').onclick=()=>{showPost=!showPost;$('bPost').setAttribute('aria-pressed',showPost);$('bPost').textContent=showPost?'Nummern aus':'Stützen zeigen';if(showPost)say(G.sup.length?G.sup.length+' Stützstellen, nummeriert wie im Export.':'Hier muss nichts gestützt werden.');else say('');paint()};
+const lift=z=>{const i=sel<0?S.track.length-1:sel;if(busy||i<0)return;change(()=>{const t=S.track[i],v=Math.max(-90,Math.min(90,(t[2]||0)+z));S.track[i]=v?[t[0],t[1]||1,v]:DIR(B[t[0]])?[t[0],t[1]]:[t[0]]});say(nameOf(S.track[i])+'. Alles dahinter geht mit. Ein späteres Teil in die andere Richtung bringt die Strecke zurück auf den Boden.')};
+$('bUp').onclick=()=>lift(30);$('bDown').onclick=()=>lift(-30);
+/* Export */
+const showExp=m=>{const t=$('exp');t.value=exportText();t.hidden=false;t.focus({preventScroll:true});t.select();say(m)};
+let dl=null;window.claude?.use?.('downloads').then(d=>dl=d).catch(()=>{});
+async function saveFile(filename,data){if(!dl)return showExp('Speichern geht in dieser Ansicht nicht. Der Auftrag steht jetzt im Textfeld, kopier ihn von dort.');
+ try{await dl.save({filename,data});say('„'+filename+'“ gespeichert.')}catch(e){if(e?.code==='declined')return say('Nicht gespeichert.');if(e?.code==='rate_limited')return say('Da ist noch eine Abfrage offen. Kurz warten, dann noch einmal.');showExp('Speichern hat hier nicht geklappt. Der Auftrag steht im Textfeld zum Kopieren.')}}
+$('bMd').onclick=()=>saveFile('carrera-stuetzen-auftrag.md',exportText());
+$('bStl').onclick=()=>saveFile('carrera-strecke.stl',exportStl());
+$('bCp').onclick=async()=>{try{await navigator.clipboard.writeText(exportText());say('Auftrag kopiert. Jetzt in einen Claude-Chat einfügen.')}catch{showExp('Kopieren klappt hier nicht automatisch. Der Text ist markiert.')}};
+$('bUndo').onclick=()=>busy||back(undo,redo);$('bRedo').onclick=()=>busy||back(redo,undo);
+const del=()=>{if(!S.track.length||busy)return;change(()=>{S.track.splice(sel<0?S.track.length-1:sel,1);if(sel>=0)sel=Math.min(sel-1,S.track.length-1)})};$('bDel').onclick=del;
+$('bFlip').onclick=()=>{if(!busy&&sel>=0)change(()=>{S.track[sel][1]*=-1})};
+$('bClear').onclick=()=>{if(!busy)change(()=>{S.track=[];sel=-1},'Abgebaut, und niemand ist auf ein Teil getreten. Mit „Rückgängig“ ist alles wieder da.')};
+$('bZero').onclick=()=>{if(!busy)change(()=>{for(const k in S.stock)S.stock[k]=0;S.sample=false})};
+addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName)||busy)return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?back(redo,undo):back(undo,redo)}else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();del()}else if(e.key==='Escape'){sel=-1;draw()}});
+async function work(txt,f){if(busy)return;busy=true;say(txt);draw();await new Promise(r=>setTimeout(r,40));try{await f()}catch(e){console.error(e);say('Da hat es den Planer aus der Kurve getragen. Versuch es noch einmal.')}busy=false;draw();show()}
+$('bClose').onclick=()=>work('Ich suche den Weg zurück zum Start …',async()=>{
+ if(!variants){let v=findClose(false);if(!v.length)v=findClose(false,2);if(!v.length)v=findClose(true);if(!v.length)v=findClose(true,2);
+  if(!v.length)return say('Von hier finde ich keinen Weg zurück, auch nicht mit Zukauf. Nimm ein, zwei Teile weg'+(S.room.some(Boolean)?' oder gib mehr Platz frei.':'.'));
+  undo.push(snap());redo=[];variants=v;vi=-1}
+ vi=(vi+1)%variants.length;S.track=structuredClone(variants[vi].tr);sel=-1;
+ const lacking=Object.values(leftOf(S.track,S.stock)).some(n=>n<0);
+ say((lacking?'Mit deinen Teilen allein geht es nicht auf. So ginge es, die fehlenden Teile stehen rot in der Liste.':'Geschlossen, nur mit Teilen aus deiner Kiste.')+(variants.length>1?` Variante ${vi+1} von ${variants.length}.`:''));
+ if(variants.length<2)variants=null});
+$('bSuggest').onclick=()=>work('Ich schiebe Schienen hin und her …',async()=>{const c=circle(S.stock);if(!c)return say('Für eine Runde brauchst du Kurven für 360°, also zum Beispiel 4 × 90° oder 8 × 45°.');
+ if(rate(c)==null)return say('In den Platz passt nicht mal ein Kreis. Der kleinste braucht 46 × 46 cm.');
+ const r=await climb(c,S.stock,2600,false);undo.push(snap());redo=[];variants=null;S.track=r.tr;sel=-1;const sum=o=>Object.values(o).reduce((a,b)=>a+b,0),all=sum(S.stock);
+ say(`${sum(used(r.tr))} von ${all} Teilen verbaut. Gefällt nicht? Nochmal tippen, ich bin nicht beleidigt.`)});
+$('bMore').onclick=()=>work('Ich stopfe die Reste rein …',async()=>{const n=S.track.length,r=await climb(S.track,S.stock,2200,true),d=r.tr.length-n;
+ if(d<1)return say('Mehr passt nicht rein, ohne dass die Strecke aufgeht. Probier „Was lohnt sich dazu?“.');undo.push(snap());redo=[];variants=null;S.track=r.tr;sel=-1;say(`${d} Teile mehr verbaut, die Strecke bleibt geschlossen.`)});
+$('bBuy').onclick=()=>work('Ich gehe in Gedanken einkaufen …',async()=>{const base=(await climb(S.track,S.stock,700,true)).tr,len=t=>t.reduce((a,x)=>a+plen(x),0),out=[];
+ for(const id of['c90','c45','s342','s114'])for(const n of[1,2]){const st={...S.stock,[id]:Math.max(S.stock[id],used(base)[id]||0)+n};const r=(await climb(base,st,450,true)).tr;const g=r.length-base.length;if(g>0)out.push({id,n,g,m:(len(r)-len(base))/1000,r,st})}
+ out.sort((a,b)=>b.g/b.n-a.g/a.n||b.m-a.m);const seen=new Set,top=out.filter(o=>!seen.has(o.id)&&seen.add(o.id)).slice(0,3);
+ if(!top.length){$('buy').innerHTML='<p>Ein oder zwei Einzelteile bringen dieser Strecke nichts. Lass dir eine neue vorschlagen, oft ist da mehr drin.</p>';return say('Gute Nachricht für den Geldbeutel.')}
+ $('buy').innerHTML='<p style="margin-bottom:8px;font-weight:600">Das bringt deiner Strecke am meisten:</p>'+top.map((o,i)=>`<div class="plan" style="padding-bottom:8px"><span>${cnt(o.n,o.id)} dazu: ${o.g} Teile mehr verbaut, ${o.m.toLocaleString('de-DE',{maximumFractionDigits:2})} m länger</span><button data-b="${i}">Ansehen</button></div>`).join('');
+ $('buy').onclick=e=>{const o=top[e.target.dataset.b];if(o&&!busy)change(()=>{S.track=structuredClone(o.r);sel=-1},'So sähe es aus. Was du noch brauchst, steht rot in der Liste.')};say('Die Einkaufstipps stehen unter den Knöpfen.')});
+['rw','rh'].forEach((k,i)=>$(k).oninput=()=>{S.room[i]=$(k).value;draw()});
+$('save').onsubmit=e=>{e.preventDefault();if(!S.track.length)return say('Erst bauen, dann speichern.');const name=$('pname').value.trim()||'Strecke '+(plans.length+1);plans.push({name,track:structuredClone(S.track),len:{...S.len}});$('pname').value='';drawPlans();store();say('„'+name+'“ gespeichert.')};
+$('bCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('code').value);say('Code kopiert.')}catch{$('code').select();say('Kopieren klappt hier nicht automatisch. Der Code ist markiert, kopier ihn von Hand.')}};
+$('bLoad').onclick=()=>{if(busy)return;let n=null;try{n=clean(JSON.parse(atob($('code').value.trim())))}catch{}if(!n)return say('Der Code ist unvollständig. Kopier ihn noch einmal komplett.');n.cam=S.cam;change(()=>{S=n;sel=-1},'Strecke geladen.');room();show()};
+function room(){$('rw').value=S.room[0];$('rh').value=S.room[1]}
+function boot(d){try{const o=JSON.parse(localStorage.getItem('go-planer'));if(o){S=clean(o.S)||S;plans=(o.plans||[]).map(p=>({name:String(p.name),track:clean(p)?.track||[],len:clean(p)?.len||{}}))}}catch{}
+ if(d?.S){S=clean(d.S)||S;plans=d.plans||plans;$('pname').value=d.pname||''}room();drawPlans();weave=getComputedStyle(cv).color;draw();resize()}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({S,plans,pname:$('pname').value}));hot?.ready?hot.ready(boot):boot();
+</script></body></html>
