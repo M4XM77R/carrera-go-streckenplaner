@@ -26,6 +26,7 @@ const RAMP_STYLES = [
   { maxSlope: 0.12, minRadius: 2000 },
   { maxSlope: 0.2, minRadius: 1000 },
   { maxSlope: 0.3, minRadius: 350 },
+  { maxSlope: 0.45, minRadius: 120 },
 ];
 /** Kurven sind schmal und steif, sie machen nur diesen Anteil der Steigung mit. */
 const CURVE_FLEXIBILITY = 0.7;
@@ -84,7 +85,8 @@ function rampAt(distance, peak, { maxSlope, minRadius }) {
   const bendLength = steepest * minRadius;
   const rampLength = peak / steepest + bendLength;
   if (distance >= rampLength) return { height: 0, slope: 0 };
-  if (distance < bendLength) return { height: peak - distance ** 2 / (2 * minRadius), slope: distance / minRadius };
+  if (distance < bendLength)
+    return { height: peak - distance ** 2 / (2 * minRadius), slope: distance / minRadius };
   const left = rampLength - distance;
   if (left < bendLength) return { height: left ** 2 / (2 * minRadius), slope: left / minRadius };
   return { height: peak - (bendLength * steepest) / 2 - (distance - bendLength) * steepest, slope: steepest };
@@ -362,7 +364,6 @@ function addBridges(track) {
   const startRaises = [...deepest]
     .sort(([a], [b]) => a - b)
     .map(([pieceIndex, z]) => ({ pieceIndex, height: -z, style: RAMP_STYLES[0] }));
-  let current = buildWith(startRaises);
 
   const heightsNear = (points, pieceIndex, [x, y]) =>
     points
@@ -372,60 +373,78 @@ function addBridges(track) {
   const stages = [...new Set(track.map(buildOrder))].sort((a, b) => a - b);
   const stageOf = ({ pieceIndexes }) => Math.max(...pieceIndexes.map((i) => buildOrder(track[i])));
 
-  // Den Bau nachspielen: erst die ältesten Teile, dann die nächsten. So stehen alte Brücken schon fest,
-  // wenn neuere Teile dazukommen.
-  let unsolvable = 0;
-  for (const stage of stages) {
-    // Engstellen, an denen nur bis hierher gebaute Teile beteiligt sind, die neuesten zuerst
-    const conflictsIn = ({ conflicts }) =>
-      conflicts.filter((conflict) => stageOf(conflict) <= stage).sort((a, b) => stageOf(b) - stageOf(a));
-    // Niedrige, kurze und sanfte Brücken bevorzugen
-    const costOf = ({ heights, raises }) => {
-      const built = heights.filter((_, i) => i === 0 || buildOrder(track[i - 1]) <= stage);
-      const averageHeight = built.reduce((sum, height) => sum + height, 0) / built.length;
-      const steepness = raises.reduce((sum, { style }) => sum + RAMP_STYLES.indexOf(style), 0);
-      return Math.max(...built) * 3 + averageHeight + steepness * 400;
-    };
+  /**
+   * Spielt den Bau nach: erst die ältesten Teile, dann die nächsten. So stehen alte Brücken schon fest,
+   * wenn neuere Teile dazukommen. styles sind die erlaubten Rampen, die sanfteste zuerst.
+   */
+  const planBridges = (styles) => {
+    let current = buildWith(startRaises);
+    let unsolvable = 0;
+    for (const stage of stages) {
+      // Engstellen, an denen nur bis hierher gebaute Teile beteiligt sind, die neuesten zuerst
+      const conflictsIn = ({ conflicts }) =>
+        conflicts.filter((conflict) => stageOf(conflict) <= stage).sort((a, b) => stageOf(b) - stageOf(a));
+      // Niedrige, kurze und sanfte Brücken bevorzugen
+      const costOf = ({ heights, raises }) => {
+        const built = heights.filter((_, i) => i === 0 || buildOrder(track[i - 1]) <= stage);
+        const averageHeight = built.reduce((sum, height) => sum + height, 0) / built.length;
+        const steepness = raises.reduce((sum, { style }) => sum + RAMP_STYLES.indexOf(style), 0);
+        return Math.max(...built) * 3 + averageHeight + steepness * 400;
+      };
 
-    // Schritt für Schritt die Anhebung wählen, die am meisten Engstellen löst.
-    let best = current;
-    for (let attempt = 0; attempt < 24 && conflictsIn(current).length > unsolvable; attempt++) {
-      let next = null;
-      for (const { position, pieceIndexes } of conflictsIn(current).slice(0, 4)) {
-        /** Hebt ein Teil über das andere und merkt sich den besten Versuch. true, wenn es etwas bringt. */
-        const tryRaising = (upper, lower, style) => {
-          const upperHeights = heightsNear(rawPoints, upper, position);
-          if (!upperHeights.length) return false;
-          const lowerHeight = Math.max(0, ...heightsNear(current.points, lower, position));
-          const height = lowerHeight + BRIDGE_CLEARANCE - Math.min(...upperHeights);
-          const candidate = buildWith([...current.raises, { pieceIndex: upper, height, style }]);
-          const conflictsSaved = next && conflictsIn(next).length - conflictsIn(candidate).length;
-          if (!next || conflictsSaved > 0 || (conflictsSaved === 0 && costOf(candidate) < costOf(next))) {
-            next = candidate;
+      // Schritt für Schritt die Anhebung wählen, die am meisten Engstellen löst.
+      let best = current;
+      for (let attempt = 0; attempt < 24 && conflictsIn(current).length > unsolvable; attempt++) {
+        let next = null;
+        for (const { position, pieceIndexes } of conflictsIn(current).slice(0, 4)) {
+          /** Hebt ein Teil über das andere und merkt sich den besten Versuch. true, wenn es etwas bringt. */
+          const tryRaising = (upper, lower, style) => {
+            const upperHeights = heightsNear(rawPoints, upper, position);
+            if (!upperHeights.length) return false;
+            const lowerHeight = Math.max(0, ...heightsNear(current.points, lower, position));
+            const height = lowerHeight + BRIDGE_CLEARANCE - Math.min(...upperHeights);
+            const candidate = buildWith([...current.raises, { pieceIndex: upper, height, style }]);
+            const conflictsSaved = next && conflictsIn(next).length - conflictsIn(candidate).length;
+            if (!next || conflictsSaved > 0 || (conflictsSaved === 0 && costOf(candidate) < costOf(next))) {
+              next = candidate;
+            }
+            return conflictsIn(candidate).length < conflictsIn(current).length;
+          };
+
+          const [older, newer] = [...pieceIndexes].sort(
+            (a, b) => buildOrder(track[a]) - buildOrder(track[b]),
+          );
+          const isSameAge = buildOrder(track[older]) === buildOrder(track[newer]);
+          // Erst sanfte Rampen, steilere nur bei Platznot
+          let isSolved = false;
+          for (const style of styles) {
+            isSolved = tryRaising(newer, older, style);
+            if (isSameAge) isSolved = tryRaising(older, newer, style) || isSolved;
+            if (isSolved) break;
           }
-          return conflictsIn(candidate).length < conflictsIn(current).length;
-        };
-
-        const [older, newer] = [...pieceIndexes].sort((a, b) => buildOrder(track[a]) - buildOrder(track[b]));
-        const isSameAge = buildOrder(track[older]) === buildOrder(track[newer]);
-        // Erst sanfte Rampen, steilere nur bei Platznot
-        let isSolved = false;
-        for (const style of RAMP_STYLES) {
-          isSolved = tryRaising(newer, older, style);
-          if (isSameAge) isSolved = tryRaising(older, newer, style) || isSolved;
-          if (isSolved) break;
+          // Das ältere Teil weicht nur, wenn es mit dem neueren nicht geht, etwa weil das ein Looping ist.
+          if (!isSolved && !isSameAge) styles.some((style) => tryRaising(older, newer, style));
         }
-        // Das ältere Teil weicht nur, wenn es mit dem neueren nicht geht, etwa weil das ein Looping ist.
-        if (!isSolved && !isSameAge) RAMP_STYLES.some((style) => tryRaising(older, newer, style));
+        if (!next || costOf(next) > 6000) break; // höher wäre keine Brücke mehr, sondern ein Aussichtsturm
+        current = next;
+        if (conflictsIn(current).length < conflictsIn(best).length) best = current;
       }
-      if (!next || costOf(next) > 6000) break; // höher wäre keine Brücke mehr, sondern ein Aussichtsturm
-      current = next;
-      if (conflictsIn(current).length < conflictsIn(best).length) best = current;
+      current = best;
+      unsolvable = conflictsIn(current).length;
     }
-    current = best;
-    unsolvable = conflictsIn(current).length;
+    return current;
+  };
+
+  // Lange, sanfte Rampen können sich gegenseitig im Weg sein. Dann zählt: lieber steil als gar nicht.
+  let current = planBridges(RAMP_STYLES);
+  if (current.conflicts.length) {
+    const steepPlan = planBridges(RAMP_STYLES.slice(-1));
+    if (steepPlan.conflicts.length < current.conflicts.length) current = steepPlan;
   }
-  const overbentPieces = current.track.flatMap((piece, i) => (flexibility[i] && isOverbent(piece) ? [i] : []));
+
+  const overbentPieces = current.track.flatMap((piece, i) =>
+    flexibility[i] && isOverbent(piece) ? [i] : [],
+  );
   return { ...current, isClosed, rawPoses, overbentPieces };
 }
 
