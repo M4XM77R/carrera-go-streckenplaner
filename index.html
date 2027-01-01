@@ -64,7 +64,7 @@
 
   <section id="panel-stock" role="tabpanel" aria-labelledby="tab-stock">
     <h1>Was liegt in deiner Kiste?</h1>
-    <p id="sampleHint">Die Zahlen sind nur ein Beispiel. Trag ein, was du hast, dann zeigt dir der Planer, was übrig bleibt oder fehlt.</p>
+    <p id="sampleHint">Die Zahlen sind nur ein Beispiel. Trag ein, was du hast, dann zeigt dir der Planer, was übrig bleibt oder fehlt. Du kannst auch erst bauen und danach sehen, welche Teile du brauchst.</p>
     <details>
       <summary>Ganze Packung dazulegen</summary>
       <div class="cards" id="packCards"></div>
@@ -81,17 +81,29 @@
     <h2>Tipp auf ein Teil, um es anzubauen</h2>
     <p id="insertHint" class="soft"></p>
     <div id="ownedParts" class="part-tiles"></div>
-    <p id="stockSummary" class="strong"></p>
+    <div id="otherPartsGroup">
+      <h3>Hast du noch nicht</h3>
+      <p class="soft">Bau ruhig damit. Was fehlt, landet unten in der Teileliste.</p>
+      <div id="otherParts" class="part-tiles"></div>
+    </div>
     <div class="button-row">
       <button id="removeLastButton">Letztes Teil weg</button>
       <button id="mirrorButton">Spiegeln</button>
       <button id="clearButton">Alles abbauen</button>
     </div>
-    <details>
-      <summary>Teile, die du nicht hast</summary>
-      <p class="soft">Ausprobieren kostet nichts. Was fehlt, steht danach rot dabei.</p>
-      <div id="otherParts" class="part-tiles"></div>
-    </details>
+    <div id="neededParts">
+      <h2>Teileliste für diese Strecke</h2>
+      <p id="stockSummary"></p>
+      <table>
+        <thead><tr><th scope="col">Teil</th><th scope="col">Nötig</th><th scope="col">Da</th><th scope="col">Fehlt</th></tr></thead>
+        <tbody id="neededPartsRows"></tbody>
+      </table>
+      <div class="button-row">
+        <button id="copyPartsButton">Liste kopieren</button>
+        <button id="stockMissingButton">Fehlende habe ich doch</button>
+      </div>
+      <textarea id="partsText" hidden readonly aria-label="Teileliste zum Kopieren"></textarea>
+    </div>
   </section>
 
   <section id="panel-ideas" role="tabpanel" aria-labelledby="tab-ideas">

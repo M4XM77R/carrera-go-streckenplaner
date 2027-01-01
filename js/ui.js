@@ -140,6 +140,10 @@ function updateStatusBar() {
     fact(track.length, 'Teile'),
     fact(`${formatNumber(length / 10, 0)} × ${formatNumber(width / 10, 0)}`, 'cm Platz'),
   ];
+  const missingCount = countMissingParts(remainingParts(track, state.stock));
+  if (missingCount) {
+    entries.push(`<button id="missingBadge">${missingCount} ${missingCount > 1 ? 'Teile fehlen' : 'Teil fehlt'}</button>`);
+  }
   if (height > 20) entries.push(fact(formatNumber(height / 10, 0), 'cm hoch'));
   if (isBelowFloor(points)) entries.push(badge('Taucht in den Teppich'));
   if (raises.length) entries.push('<span>Brücke automatisch</span>');
@@ -168,7 +172,7 @@ function updatePartList() {
 
   for (const { id, isVertical } of STOCK_PARTS) {
     const left = remaining[id];
-    let text = stock[id] ? 'Alle verbaut' : '';
+    let text = stock[id] ? 'Alle verbaut' : 'Hast du nicht';
     if (left < 0) text = `${-left} ${left < -1 ? 'fehlen' : 'fehlt'}`;
     else if (left > 0) text = `${left} übrig`;
     const label = byId(`remaining-${id}`);
@@ -178,17 +182,11 @@ function updatePartList() {
     if (id in measures && !isVertical) byId(`note-${id}`).textContent = `${measures[id]} mm`;
   }
   const possibleLoops = Math.max(0, Math.floor(remaining.v90 / LOOP_PARTS_PER_LOOP));
-  byId('remaining-loop').textContent = possibleLoops ? `Reicht für ${possibleLoops}` : '';
+  byId('remaining-loop').textContent = possibleLoops ? `Reicht für ${possibleLoops}` : 'Teile reichen nicht';
   sortTilesByStock();
   for (const key in measures) setInputValue(`measure-${key}`, measures[key]);
 
-  const listParts = (parts) => parts.map(({ id }) => countLabel(Math.abs(remaining[id]), id)).join(', ');
-  const missing = STOCK_PARTS.filter(({ id }) => remaining[id] < 0);
-  const hasLeftOver = STOCK_PARTS.some(({ id }) => remaining[id] > 0);
-  let summary = '';
-  if (missing.length) summary = `Dafür brauchst du noch: ${listParts(missing)}.`;
-  else if (track.length && !hasLeftOver) summary = 'Alles verbaut. Kiste leer, Ehre voll.';
-  byId('stockSummary').textContent = summary;
+  updateNeededParts(remaining);
   byId('sampleHint').hidden = !state.isSample;
 
   byId('pieceList').innerHTML = track
@@ -196,7 +194,74 @@ function updatePartList() {
     .join('');
 }
 
-/** Teile aus der eigenen Kiste stehen vorn, der Rest wartet im Aufklapper. */
+const countMissingParts = (remaining) =>
+  Object.values(remaining).reduce((sum, left) => sum + Math.max(0, -left), 0);
+
+/** Teileliste der Strecke: Was ist nötig, was ist da, was fehlt? */
+function updateNeededParts(remaining) {
+  const { track, stock } = state;
+  const used = usedParts(track);
+  const missingCount = countMissingParts(remaining);
+
+  byId('neededParts').hidden = !track.length;
+  byId('neededPartsRows').innerHTML = STOCK_PARTS.filter(({ id }) => used[id])
+    .map(({ id, name }) => {
+      const missing = Math.max(0, -remaining[id]);
+      const missingCell = missing ? `<td class="missing">${missing}</td>` : '<td>–</td>';
+      return `<tr><th scope="row">${name}</th><td>${used[id]}</td><td>${stock[id]}</td>${missingCell}</tr>`;
+    })
+    .join('');
+
+  let summary = 'Du hast alles, was du dafür brauchst.';
+  if (missingCount) summary = `Dir ${missingCount > 1 ? 'fehlen' : 'fehlt'} noch ${missingCount} ${missingCount > 1 ? 'Teile' : 'Teil'}.`;
+  else if (!Object.values(remaining).some((left) => left > 0)) summary = 'Alles verbaut. Kiste leer, Ehre voll.';
+  byId('stockSummary').textContent = summary;
+  byId('stockSummary').classList.toggle('missing', missingCount > 0);
+  byId('stockMissingButton').hidden = !missingCount;
+  byId('partsText').hidden = true; // gehört zur vorigen Strecke
+}
+
+/** Die Teileliste als Text, zum Einkaufen oder Verschicken */
+function createPartsText() {
+  const used = usedParts(state.track);
+  const remaining = remainingParts(state.track, state.stock);
+  const needed = STOCK_PARTS.filter(({ id }) => used[id]).map(({ id }) => countLabel(used[id], id));
+  const missing = STOCK_PARTS.filter(({ id }) => remaining[id] < 0).map(({ id }) => countLabel(-remaining[id], id));
+  const sections = [`Carrera GO Strecke, nötige Teile:\n${needed.join('\n')}`];
+  if (missing.length) sections.push(`Davon fehlen mir:\n${missing.join('\n')}`);
+  return sections.join('\n\n');
+}
+
+async function copyPartsList() {
+  const text = createPartsText();
+  if (await copyText(text)) {
+    showMessage('Teileliste kopiert.');
+    return;
+  }
+  const textarea = byId('partsText');
+  textarea.value = text;
+  textarea.hidden = false;
+  textarea.select();
+  showMessage('Kopieren klappt hier nicht automatisch. Der Text ist markiert.');
+}
+
+/** Trägt alles in die Kiste ein, was der Strecke laut Liste fehlt. */
+function stockMissingParts() {
+  if (editor.isBusy) return;
+  const remaining = remainingParts(state.track, state.stock);
+  applyChange(() => {
+    for (const id in remaining) if (remaining[id] < 0) state.stock[id] = validCount(state.stock[id] - remaining[id]);
+    state.isSample = false;
+  }, 'Liegt jetzt alles in deiner Kiste.');
+}
+
+/** Springt vom Hinweis im Plan zur Teileliste. */
+function showNeededParts() {
+  showTab('build');
+  byId('neededParts').scrollIntoView();
+}
+
+/** Teile aus der eigenen Kiste stehen vorn, alle anderen darunter. Bauen geht mit beiden. */
 function sortTilesByStock() {
   const { stock } = state;
   for (const { id } of PARTS) {
@@ -209,6 +274,7 @@ function sortTilesByStock() {
     const nextTile = [...container.children].find((other) => catalogIndex(other) > catalogIndex(tile));
     container.insertBefore(tile, nextTile || null);
   }
+  byId('otherPartsGroup').hidden = !byId('otherParts').children.length;
 }
 
 function updateSupportSummary() {
@@ -452,7 +518,7 @@ function insertStunt(stunt) {
     const fitted = wasClosed && fitStunt(stunt);
     if (fitted) {
       const purchaseHint = fitted.needsPurchase
-        ? ' Ein paar Teile fehlen dir dafür, sie stehen beim Bauen in Rot.'
+        ? ' Ein paar Teile fehlen dir dafür, sie stehen in der Teileliste.'
         : '';
       applyChange(
         () => setTrack(fitted.track),
@@ -481,7 +547,7 @@ function insertStunt(stunt) {
 }
 
 function openFullTrack({ name, track }) {
-  applyChange(() => setTrack(track), `„${name}“ steht. Was dir fehlt, steht beim Bauen in Rot.`);
+  applyChange(() => setTrack(track), `„${name}“ steht. Was dir fehlt, steht in der Teileliste.`);
   keepTrackInView();
 }
 
@@ -513,7 +579,7 @@ function closeOrShowNextVariant() {
     setTrack(variants[editor.variantIndex].track);
 
     const result = hasMissingParts(remainingParts(state.track, state.stock))
-      ? 'Mit deinen Teilen allein geht es nicht auf. So ginge es, die fehlenden Teile stehen beim Bauen in Rot.'
+      ? 'Mit deinen Teilen allein geht es nicht auf. So ginge es, die fehlenden Teile stehen in der Teileliste.'
       : 'Geschlossen, nur mit Teilen aus deiner Kiste.';
     const counter = variants.length > 1 ? ` Variante ${editor.variantIndex + 1} von ${variants.length}.` : '';
     showMessage(result + counter);
@@ -597,7 +663,7 @@ function showShoppingTips(tips) {
   container.onclick = (event) => {
     const tip = tips[event.target.dataset.tip];
     if (!tip || editor.isBusy) return;
-    applyChange(() => setTrack(tip.track), 'So sähe es aus. Was du noch brauchst, steht beim Bauen in Rot.');
+    applyChange(() => setTrack(tip.track), 'So sähe es aus. Was du noch brauchst, steht in der Teileliste.');
     keepTrackInView();
   };
   showMessage('Die Einkaufstipps stehen unten bei den Ideen.');
@@ -716,6 +782,11 @@ function setUpToolbar() {
       showBriefAsText('Kopieren klappt hier nicht automatisch. Der Text ist markiert.');
     }
   };
+  byId('statusBar').onclick = (event) => {
+    if (event.target.id === 'missingBadge') showNeededParts();
+  };
+  byId('copyPartsButton').onclick = copyPartsList;
+  byId('stockMissingButton').onclick = stockMissingParts;
   byId('copyCodeButton').onclick = async () => {
     const codeField = byId('shareCode');
     if (await copyText(codeField.value)) {
