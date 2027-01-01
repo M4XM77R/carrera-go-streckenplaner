@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">
 <title>Carrera GO Streckenplaner</title>
-<meta name="claude:search" content="Streckenplaner für die Slotcar-Rennbahn Carrera GO. Man trägt ein, wie viele Kurven, Geraden, Start-Ziel-Schienen und Rundenzähler man besitzt, baut die Strecke maßstäblich auf einem blauen Teppich in 3D, samt Looping, Wallride, automatischen Brücken und Sprung, exportiert die nötigen Stützen als Datei für Claude und 3D-Druck und sieht, was übrig bleibt oder fehlt. Schließt Strecken automatisch und schlägt Layouts und Zukäufe vor. Track planner, slot car layout designer.">
+<meta name="claude:search" content="Streckenplaner für die Slotcar-Rennbahn Carrera GO. Man trägt ein, wie viele Kurven, Geraden, Start-Ziel-Schienen und Rundenzähler man besitzt, baut die Strecke maßstäblich auf einem blauen Teppich in 3D, samt Looping, Wallride, automatischen Brücken und Sprung, fährt auf ihr Rennen gegen den Computer oder zu zweit, schätzt Rundenzeiten und exportiert die nötigen Stützen als Datei für Claude und 3D-Druck und sieht, was übrig bleibt oder fehlt. Schließt Strecken automatisch und schlägt Layouts und Zukäufe vor. Track planner, slot car layout designer.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@400;500;600;800&display=swap">
 <style>
@@ -49,26 +49,32 @@ ul,ol{margin:0;padding-left:1.4em}ol{columns:2;column-gap:24px;font-size:15px}li
 .plan{display:flex;gap:6px;align-items:center;border-top:1px solid var(--line);padding-top:8px}.plan span{flex:1;overflow-wrap:anywhere}
 textarea{width:100%;height:84px;padding:8px 10px;font-size:16px}
 summary{min-height:44px;cursor:pointer;font-weight:600;display:flex;align-items:center}summary::before{content:"+";width:1.2em;font-weight:800}details[open] summary::before{content:"–"}
-.pc{cursor:pointer}
+#race{padding:0 16px 14px;display:grid;gap:8px}#race .wrap{gap:6px}#race button{background:#fff;color:#12161f}#race button[aria-pressed=true],#bPost[aria-pressed=true]{background:#ffe04a!important}
+#gas{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}#gas button{min-height:76px;font-size:20px;font-weight:800;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;color:#fff;background:#cf1626}#gas button+button{background:#ffe04a;color:#12161f}#gas button.on{filter:brightness(.78)}
+#hud{position:absolute;z-index:1;inset:0 0 auto;padding:10px 16px;pointer-events:none;display:flex;flex-wrap:wrap;gap:6px;font-weight:600;font-size:15px;font-variant-numeric:tabular-nums}#hud span{padding:4px 10px;border-radius:6px;background:#12161f}#hud .c0{background:#cf1626}#hud .c1{background:#ffe04a;color:#12161f}
+#hud .big{flex-basis:100%;font-size:30px;font-weight:800;background:none;padding:0}
+input[type=range]{width:100%;padding:0;border:0;accent-color:#cf1626}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}.facts b{display:block;font-size:24px;font-weight:800;line-height:1.15;font-variant-numeric:tabular-nums}.facts span{font-size:14px;color:var(--soft)}
 .mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .mods button{text-align:left;padding:10px 12px;display:grid;align-content:start;gap:3px;line-height:1.25}
 .mods small{font-size:14px;font-weight:400;color:var(--soft)}
 ol button{min-height:0;background:none;padding:3px 0;font-weight:400;text-align:left}ol button:hover{text-decoration:underline}
 h3{margin:0;font-size:17px;font-weight:600}
 @media(min-width:900px){main{grid-template-columns:420px minmax(0,1fr);height:100vh}aside{order:-1;overflow-y:auto;padding:24px 20px 48px}#stage{height:100vh;position:relative}#stats{padding-top:20px}}
-@media(max-width:899px){#stage .bar{flex-wrap:nowrap;overflow-x:auto}#stage .bar button{flex:none}}
+@media(max-width:899px){#stage.racing{height:100vh;height:100svh;z-index:5}#stage .bar{flex-wrap:nowrap;overflow-x:auto}#stage .bar button{flex:none}}
 </style></head><body>
 <main>
 <div id="stage">
  <div id="stats" aria-live="polite"></div>
  <canvas id="map" role="img" aria-label="Streckenplan in 3D"></canvas>
- <div id="foot"><div id="msg" role="status"></div>
+ <div id="hud" aria-live="off" hidden></div>
+ <div id="foot"><div id="race" hidden><div class="wrap"><button id="rEnd">Beenden</button><button id="rCam" aria-pressed="false">Mitfahren</button><button id="rSnd" aria-pressed="false">Ton</button><button id="rAgain">Neustart</button></div><div id="gas"></div></div><div id="msg" role="status"></div>
  <div class="bar">
-  <button id="bClose" class="go">Strecke schließen</button>
+  <button id="bClose" class="go">Strecke schließen</button><button id="bGo">Losfahren</button>
   <button id="bUndo">Rückgängig</button><button id="bRedo">Wiederholen</button>
   <button id="bView">Von oben</button><button id="bFit">Einpassen</button><button id="bPost" aria-pressed="false">Stützen zeigen</button>
   <button id="bUp">Anheben</button><button id="bDown">Absenken</button><button id="bFlip">Umdrehen</button><button id="bDel">Entfernen</button>
-  <button id="bClear">Alles abbauen</button>
+  <button id="bMir">Spiegeln</button><button id="bClear">Alles abbauen</button>
  </div></div>
 </div>
 <aside>
@@ -78,10 +84,19 @@ h3{margin:0;font-size:17px;font-weight:600}
   <p class="soft">Drehen mit einem Finger, zoomen und schieben mit zweien. Am Rechner: ziehen, Mausrad, Umschalttaste plus ziehen.</p>
   <p class="soft" id="sample">Die Stückzahlen sind ein Beispiel. Überschreib sie mit deinen.</p>
   <div><div class="row head"><span>Teil</span><span>Habe ich</span><span>Einbauen</span></div><div id="rows"></div></div>
+  <details><summary>Ganze Packung dazulegen</summary><div class="mods" id="packs"></div><p class="soft" style="margin-top:8px">Inhalte laut Händlerangaben. Schau kurz auf deine Packung, Auflagen können abweichen.</p></details>
   <div class="wrap"><button id="bZero">Bestand auf null</button></div>
   <p id="rest" style="font-weight:600"></p>
  </section>
 <section>
+  <h2>Probefahrt</h2>
+  <p>Halt das Gas gedrückt und nimm es vor der Kurve weg, sonst fliegst du ab. An der Wand gilt das Gegenteil: Wer trödelt, fällt runter.</p>
+  <div class="wrap"><button data-race="0">Zuschauen</button><button data-race="1" class="go">Gegen den Computer</button><button data-race="2">Zu zweit</button></div>
+  <label class="f" for="laps">Runden <input id="laps" type="number" min="1" max="50" value="5"></label>
+  <div class="facts" id="facts"></div><p id="lane"></p><div id="risk"></div>
+  <p class="soft">Zeiten und Abflüge sind mit geschätztem Grip, Magnet und Motor gerechnet. Zum Vergleichen gut, für Wetten nicht. Das Rennen läuft in gut halbem Tempo, sonst wäre die Runde vorbei, bevor du blinzelst. Tastatur: Leertaste für Rot, Pfeil hoch für Gelb.</p>
+ </section>
+ <section>
   <h2>Stunts und verrückte Ideen</h2>
   <p>Ein Tipp baut den Stunt an der gewählten Stelle ein. Ist deine Strecke schon geschlossen, suche ich eine Stelle, an der sie geschlossen bleibt.</p>
   <div class="mods" id="mods"></div>
@@ -101,7 +116,7 @@ h3{margin:0;font-size:17px;font-weight:600}
   <h2>Stützen mit Claude bauen</h2>
   <p id="supInfo"></p>
   <p>Der Export enthält den Auftrag an Claude, die Lage aller Schienen und jede Stelle, die in der Luft hängt: mit Nummer, Höhe, Neigung und dem, was darunter durchfährt.</p>
-  <div class="wrap"><button id="bMd" class="go">Auftrag als Datei</button><button id="bStl">3D-Modell (STL)</button><button id="bCp">Auftrag kopieren</button></div>
+  <div class="wrap"><button id="bMd" class="go">Auftrag als Datei</button><button id="bStl">3D-Modell (STL)</button><button id="bCp">Auftrag kopieren</button><button id="bPng">Foto der Strecke</button></div>
   <p class="soft">Auftrag in einen Claude-Chat geben, am besten zusammen mit dem STL. Miss vorher eine Schiene von unten und wie deine Stützen einrasten. Diese Maße kenne ich nicht, und der Auftrag bittet Claude, danach zu fragen.</p>
   <textarea id="exp" hidden readonly aria-label="Auftrag zum Kopieren"></textarea>
  </section>
@@ -112,7 +127,11 @@ h3{margin:0;font-size:17px;font-weight:600}
   <details><summary>Auf ein anderes Gerät mitnehmen</summary><p class="soft">Gespeichert wird in diesem Browser. Kopier den Code und füg ihn auf dem anderen Gerät hier ein.</p>
   <textarea id="code" aria-label="Streckencode"></textarea><div class="wrap"><button id="bCopy">Code kopieren</button><button id="bLoad">Code laden</button></div></details>
  </section>
- <section><details><summary>Bauanleitung Teil für Teil</summary><ol id="steps"></ol></details>
+ <section><h2>Aufbauen Schritt für Schritt</h2>
+  <p id="bsTxt">Geh die Strecke Teil für Teil durch. Der Plan zeigt, was schon liegt.</p>
+  <input id="bs" type="range" min="0" max="1" value="1" aria-label="Aufbauschritt">
+  <div class="wrap"><button id="bsP">Zurück</button><button id="bsN" class="go">Nächstes Teil</button><button id="bsA">Ganze Strecke</button></div>
+ <details><summary>Alle Teile als Liste</summary><ol id="steps"></ol></details>
  <details><summary>Maße prüfen</summary>
   <p>Diese Teile fallen je nach Set verschieden aus, und für Looping, Sprung, Spurwechsel und Engstelle habe ich keine verlässlichen Herstellermaße gefunden. Einmal Lineal dranhalten, hier eintragen, dann stimmt auch der Plan.</p>
   <div class="wrap" id="lens" style="margin-top:10px"></div>
@@ -302,10 +321,10 @@ function fitMod(M){const tr=S.track,ps=poses(tr),n=tr.length,cut=M.u?2:0,end=per
 
 /* ---------- Zustand ---------- */
 const snap=()=>JSON.stringify({stock:S.stock,track:S.track,len:S.len,sample:S.sample});
-function change(f,msg){undo.push(snap());if(undo.length>200)undo.shift();redo=[];f();variants=null;say(msg||'');draw()}
-function back(a,b){if(!a.length)return;b.push(snap());Object.assign(S,JSON.parse(a.pop()));sel=-1;variants=null;say('');draw()}
+function change(f,msg){buildN=null;undo.push(snap());if(undo.length>200)undo.shift();redo=[];f();variants=null;say(msg||'');draw()}
+function back(a,b){if(!a.length)return;b.push(snap());Object.assign(S,JSON.parse(a.pop()));sel=-1;variants=null;buildN=null;say('');draw()}
 const say=t=>$('msg').textContent=t;
-function store(){try{localStorage.setItem('go-planer',JSON.stringify({S,plans}))}catch{}}
+function store(){if(race)return;try{localStorage.setItem('go-planer',JSON.stringify({S,plans}))}catch{}}
 const lenOk=(k,v)=>k==='loop'?Math.min(230,Math.max(0,Math.round(v===''||v==null||isNaN(v)?114:+v))):k==='v90'?Math.min(400,Math.max(100,Math.round(+v)||171)):Math.min(1500,Math.max(30,Math.round(+v)||SAMPLE.len[k]));
 function clean(o){if(!o||!Array.isArray(o.track))return null;const n=structuredClone(SAMPLE);n.sample=!!o.sample;
  for(const t of STK)n.stock[t.id]=Math.min(99,Math.max(0,Math.floor(+o.stock?.[t.id]||0)));
@@ -317,9 +336,9 @@ let variants=null,vi=0;
 
 /* ---------- Zeichnen ---------- */
 /* Kamera: bleibt stehen, bis jemand sie bewegt. k = Pixel je mm, t = Blickpunkt */
-const DEFCAM={yaw:208,tilt:36};let W=0,H=0,cm={},G=null,showPost=false;const cv=$('map'),cx2=cv.getContext('2d');
+const DEFCAM={yaw:208,tilt:36};let W=0,H=0,cm={},G=null,showPost=false,buildN=null,race=null,follow=false;const cv=$('map'),cx2=cv.getContext('2d');
 function lens(){const{yaw,tilt,k,t}=S.cam,y=yaw*RAD,q=tilt*RAD;cm={c:Math.cos(y),s:Math.sin(y),q:Math.sin(q),o:Math.cos(q),k,x:0,y:0};const p=px(t);cm.x=W/2-p[0];cm.y=midY()-p[1]}
-const midY=()=>(70+H-footH())/2,footH=()=>innerWidth<900?76:130;
+const midY=()=>(70+H-footH())/2,footH=()=>race?170:innerWidth<900?76:130;
 function px(v){const a=v[0]*cm.c-v[1]*cm.s,b=v[0]*cm.s+v[1]*cm.c;return[a*cm.k+cm.x,(b*cm.q-v[2]*cm.o)*cm.k+cm.y,b*cm.o+v[2]*cm.q]}
 function fitCam(){const c=S.cam||{...DEFCAM};S.cam={yaw:c.yaw,tilt:c.tilt,k:1,t:[0,0,0],w:W,h:H};lens();let a=1e9,b=-1e9,d=1e9,e=-1e9,lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];
  for(const v of G.box){const p=px(v);a=Math.min(a,p[0]);b=Math.max(b,p[0]);d=Math.min(d,p[1]);e=Math.max(e,p[1]);v.forEach((x,i)=>{lo[i]=Math.min(lo[i],x);hi[i]=Math.max(hi[i],x)})}
@@ -427,38 +446,43 @@ function exportStl(){const tri=[];for(const s of G.segs){const u=s.m.u,lo=s.quad
 /* ---------- Bild ---------- */
 let weave='#3473e2';const P2D=(c,pts)=>{c.beginPath();pts.forEach((v,i)=>{const p=px(v);i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])});c.closePath()};
 function stroke(a,b,col,w){const c=cx2,p=px(a),q=px(b);c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(q[0],q[1]);c.lineCap=col==='#b9c0cb'?'butt':'round';c.strokeStyle=col;c.lineWidth=Math.max(.5,w*cm.k);c.stroke()}
+const seen=s=>buildN==null||s.i<buildN;
 function paint(){if(!G||!W||!S.cam)return;lens();const c=cx2,dpr=cv.width/W;c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,W,H);c.lineCap='round';
  /* Teppich */
  {const inv=(X,Y)=>{const a=(X-cm.x)/cm.k,b=(Y-cm.y)/cm.k/cm.q;return[a*cm.c+b*cm.s,-a*cm.s+b*cm.c]},q=[inv(0,0),inv(W,0),inv(W,H),inv(0,H)],xs=q.map(p=>p[0]),ys=q.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);let st=100;while((x1-x0+y1-y0)/st>110)st*=2;
   c.beginPath();const mv=(a,b)=>{const p=px(a),q=px(b);c.moveTo(p[0],p[1]);c.lineTo(q[0],q[1])};for(let x=Math.ceil(x0/st)*st;x<x1;x+=st)mv([x,y0,0],[x,y1,0]);for(let y=Math.ceil(y0/st)*st;y<y1;y+=st)mv([x0,y,0],[x1,y,0]);c.strokeStyle=weave;c.lineWidth=1.5;c.stroke()}
- c.fillStyle='rgba(8,22,62,.34)';c.beginPath();for(const s of G.segs)if(s.sh){s.sh.forEach((v,i)=>{const p=px(v);i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])});c.closePath()}c.fill();
+ c.fillStyle='rgba(8,22,62,.34)';c.beginPath();for(const s of G.segs)if(s.sh&&seen(s)){s.sh.forEach((v,i)=>{const p=px(v);i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1])});c.closePath()}c.fill();
  const view=[cm.s*cm.o,cm.c*cm.o,cm.q],wall=(w,a)=>{P2D(c,w.c);c.globalAlpha=a;c.fillStyle='#dce6f7';c.fill();c.globalAlpha=1;c.strokeStyle='#fff';c.lineWidth=Math.max(1,5*cm.k);c.stroke()};
- for(const w of G.walls)if(dot(w.u,view)>0)wall(w,1);
- const L0=G.items;for(const s of L0)s.z=px(s.m?s.m.p:s.top)[2]-(s.m?0:40);L0.sort((a,b)=>a.z-b.z);
- for(const s of L0){if(!s.m){for(const[a,b,w]of s.bars)stroke(a,b,'#eef2f8',w);continue}
-  const up=dot(s.m.u,view)>.02,on=s.i===sel;s.q=s.quad.map(px);c.beginPath();s.q.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.fillStyle=up?on?'#846a00':s.col:on?'#a58a1c':'#7a8494';c.fill();c.strokeStyle=c.fillStyle;c.lineWidth=1;c.stroke();
+ if(G.room){P2D(c,G.room.c);c.strokeStyle=G.room.ok?'#fff':'#ff8a92';c.lineWidth=2.5;c.setLineDash([10,7]);c.stroke();c.setLineDash([])}
+ const WL=buildN==null?G.walls:[];for(const w of WL)if(dot(w.u,view)>0)wall(w,1);
+ const L0=G.items.filter(seen);if(race)for(const a of race.cars){const P=carAt(a);L0.push({car:P,col:a.col,top:P.p,lift:75})}
+ for(const s of L0)s.z=px(s.m?s.m.p:s.top)[2]+(s.m?0:s.lift||-40);L0.sort((a,b)=>a.z-b.z);
+ for(const s of L0){if(s.car){drawCar(s.car,s.col,view);continue}if(!s.m){for(const[a,b,w]of s.bars)stroke(a,b,'#eef2f8',w);continue}
+  const up=dot(s.m.u,view)>.02,on=buildN!=null?s.i===buildN-1:s.i===sel&&!race;s.q=s.quad.map(px);c.beginPath();s.q.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();c.fillStyle=up?on?'#846a00':s.col:on?'#a58a1c':'#7a8494';c.fill();c.strokeStyle=c.fillStyle;c.lineWidth=1;c.stroke();
   const E=s.edge,ec=on?'#ffe04a':up?'#6a7280':'#5b6470',ew=on?10:4;stroke(E[0],E[1],ec,ew);stroke(E[2],E[3],ec,ew);
   if(up){for(const l of s.ln)stroke(...l);for(const[q,f]of s.fl){P2D(c,q);c.fillStyle=f;c.fill()}}
   if(s.end)stroke(s.quad[1],s.quad[2],'#8b94a3',3)}
- for(const w of G.walls)if(dot(w.u,view)<=0)wall(w,.22);
+ for(const w of WL)if(dot(w.u,view)<=0)wall(w,.22);
  if(G.from)stroke(...G.from,'#fff',14);
- if(G.arrow){P2D(c,G.arrow);c.fillStyle='#ffe04a';c.fill();c.strokeStyle='#12161f';c.lineWidth=Math.max(1,5*cm.k);c.stroke()}
+ if(G.arrow&&!race&&buildN==null){P2D(c,G.arrow);c.fillStyle='#ffe04a';c.fill();c.strokeStyle='#12161f';c.lineWidth=Math.max(1,5*cm.k);c.stroke()}
  if(showPost){c.font='600 13px Saira,Arial,sans-serif';c.textAlign='center';c.textBaseline='middle';for(const s of G.sup){const p=px(s.F.p),w=c.measureText(s.nr).width+10;c.fillStyle='#fff';c.beginPath();c.rect(p[0]-w/2,p[1]-10,w,20);c.fill();c.fillStyle='#12161f';c.fillText(s.nr,p[0],p[1]+1)}}
  if(!S.track.length){c.font='600 17px Saira,Arial,sans-serif';c.textAlign='center';c.fillStyle='#fff';c.fillText('Freie Bahn. Bau das erste Teil ein.',W/2,midY()-40)}}
 let raf=0;const repaint=()=>{raf||=requestAnimationFrame(()=>{raf=0;paint()})};
 function resize(){const w=cv.clientWidth,h=cv.clientHeight;if(!w||!h||w===W&&h===H)return;const d=Math.min(2,devicePixelRatio||1);W=w;H=h;cv.width=Math.round(w*d);cv.height=Math.round(h*d);if(!G)return;
  if(!S.cam)fitCam();else if(S.cam.w!==w||S.cam.h!==h){S.cam.k*=Math.min(w/S.cam.w,h/S.cam.h);S.cam.w=w;S.cam.h=h}paint()}
 const nameOf=t=>{const b=B[t[0]];return b.n+(b.v?(t[1]>0?' nach oben (2 Stück)':' nach unten (2 Stück)'):DIR(b)?(t[1]>0?' rechts':' links'):'')+(t[2]?`, ${Math.abs(t[2]/10).toLocaleString('de-DE')} cm ${t[2]>0?'hoch':'runter'}`:'')};
-function draw(){const tr=S.track;if(sel>=tr.length)sel=-1;const br=bridge(tr),{ps,pts,hs}=br,cl=br.closed,a0=size(pts,0),a1=size(pts,45),[w,h]=a0[0]*a0[1]<=a1[0]*a1[1]*1.02?a0:a1,e=br.raw[br.raw.length-1],E=ps[ps.length-1];
+function roomBox(pts){const r=S.room.map(v=>+v*10);if(!r[0]||!r[1]||!pts.length)return null;let best=null;for(const g of[0,45])for(const[a,b]of[r,[r[1],r[0]]]){const q=pts.map(p=>turn(p[0],p[1],g)),xs=q.map(p=>p[0]),ys=q.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),over=Math.max(0,x1-x0+114-a)+Math.max(0,y1-y0+114-b);
+  if(!best||over<best.over-1){const mx=(x0+x1)/2,my=(y0+y1)/2;best={over,ok:!over,c:[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>[...turn(mx+i*a/2,my+j*b/2,-g),0])}}}return best}
+function draw(){if(race)stopRace();const tr=S.track;if(sel>=tr.length)sel=-1;const br=bridge(tr),{ps,pts,hs}=br,cl=br.closed,a0=size(pts,0),a1=size(pts,45),[w,h]=a0[0]*a0[1]<=a1[0]*a1[1]*1.02?a0:a1,e=br.raw[br.raw.length-1],E=ps[ps.length-1];
  const top=Math.max(0,...pts.map(p=>p[2])),segs=br.tr.flatMap((t,i)=>ribbon(ps[i],t,i,br.tr)),wl=walls(segs),sup=supports(br),A=sel>=0?ps[sel+1]:E;
- const bars=sup.map(s=>{const{F}=s;if(s.fuss){const z=F.p[2],l=s.fuss.map(f=>[[f[0],f[1],0],[f[0],f[1],s.art==='portal'?z-8:z],13]);if(s.art==='portal'&&l.length>1)l.push([l[0][1],l[1][1],13]);return{top:F.p,bars:l}}
-  if(s.art==='keil')return null;return{top:ad(F.p,F.u,-20),bars:[[sideways(F,-45,-8),sideways(F,45,-8),12],[F.p,ad(F.p,F.u,-34),16]]}}).filter(Boolean);
- G={br,segs,sup,walls:wl,items:[...segs,...bars],from:!cl&&tr.length?[sideways(ps[0],-57),sideways(ps[0],57)]:null,
+ const bars=sup.map(s=>{const{F}=s;const teil=s.teil;if(s.fuss){const z=F.p[2],l=s.fuss.map(f=>[[f[0],f[1],0],[f[0],f[1],s.art==='portal'?z-8:z],13]);if(s.art==='portal'&&l.length>1)l.push([l[0][1],l[1][1],13]);return{i:teil,top:F.p,bars:l}}
+  if(s.art==='keil')return null;return{i:teil,top:ad(F.p,F.u,-20),bars:[[sideways(F,-45,-8),sideways(F,45,-8),12],[F.p,ad(F.p,F.u,-34),16]]}}).filter(Boolean);
+ G={br,segs,sup,walls:wl,items:[...segs,...bars],room:roomBox(pts),from:!cl&&tr.length?[sideways(ps[0],-57),sideways(ps[0],57)]:null,
   arrow:!cl||sel>=0?[ad(sideways(A,-36),A.f,18),ad(A.p,A.f,78),ad(sideways(A,36),A.f,18)]:null,box:[...pts.map(p=>p.slice(0,3)),...wl.flatMap(x=>x.c),ps[0].p,E.p]};
  if(tr.length<2)G.box.push([-250,-250,0],[450,250,0]);if(W&&!S.cam)fitCam();
  const ar=sup.reduce((o,s)=>(o[s.art]=(o[s.art]||0)+1,o),{}),ups=new Set(br.bumps.map(b=>b[0])).size;
  $('supInfo').textContent=sup.length?`Diese Strecke braucht ${sup.length} ${sup.length>1?'Stützen':'Stütze'}: ${Object.keys(ar).map(k=>ar[k]+' × '+KIND[k]).join(', ')}.`:'Gerade liegt alles flach auf dem Boden. Nichts zu stützen, nichts zu drucken.';
- for(const b of['bMd','bStl','bCp'])$(b).disabled=!tr.length;$('exp').hidden=true;
+ for(const b of['bMd','bStl','bCp','bPng'])$(b).disabled=!tr.length;$('exp').hidden=true;
  const gap=Math.hypot(e.x,e.y,e.z),low=sunk(pts),roomy=fits(pts),de=(n,d)=>n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
  const left=leftOf(tr,S.stock),miss=STK.filter(t=>left[t.id]<0),rest=STK.filter(t=>left[t.id]>0);
  const lab=cl?'Geschlossen':!tr.length?'Leer':gap<=TOL?'Treffen sich, aber verdreht':'Offen, Lücke '+de(gap/10,0)+' cm';
@@ -471,12 +495,81 @@ function draw(){const tr=S.track;if(sel>=tr.length)sel=-1;const br=bridge(tr),{p
  $('bFlip').disabled=sel<0||!DIR(B[tr[sel][0]]);const tg=tr[sel<0?tr.length-1:sel],tp=br.raw[sel<0?tr.length-1:sel],can=tg&&tp.flat&&!B[tg[0]].v&&tg[0]!=='loop';$('bUp').disabled=!can||(tg[2]||0)>=90;$('bDown').disabled=!can||(tg[2]||0)<=-90;$('bDel').disabled=!tr.length;$('bClear').disabled=!tr.length;
  $('bClose').disabled=busy||!tr.length||(cl&&!variants);$('bClose').textContent=variants?'Andere Variante':'Strecke schließen';
  $('bSuggest').disabled=busy;$('bMore').disabled=$('bBuy').disabled=busy||!cl;
- if(document.activeElement!==$('code'))$('code').value=btoa(JSON.stringify({stock:S.stock,track:S.track,len:S.len,room:S.room}));if(S.cam)$('bView').textContent=S.cam.tilt>80?'Schräg ansehen':'Von oben';paint();store()}
+ if(document.activeElement!==$('code'))$('code').value=btoa(JSON.stringify({stock:S.stock,track:S.track,len:S.len,room:S.room}));if(S.cam)$('bView').textContent=S.cam.tilt>80?'Schräg ansehen':'Von oben';$('bGo').disabled=busy||!cl;$('bMir').disabled=!tr.length;for(const b of document.querySelectorAll('[data-race]'))b.disabled=busy||!cl;buildUi();analyse();paint();store()}
 function drawPlans(){$('plans').replaceChildren(...plans.map((p,i)=>{const d=document.createElement('div');d.className='plan';const s=document.createElement('span');s.textContent=p.name;
   const a=document.createElement('button');a.textContent='Öffnen';a.onclick=()=>{change(()=>{S.track=structuredClone(p.track);Object.assign(S.len,p.len);sel=-1},'„'+p.name+'“ geöffnet. Dein Bestand bleibt, wie er ist.');show()};
   const b=document.createElement('button');b.textContent='Löschen';b.onclick=()=>{plans.splice(i,1);drawPlans();store()};d.append(s,a,b);return d}))}
 function add(id,s){if(busy)return;change(()=>{const t=DIR(B[id])?[id,s]:[id];if(sel>=0)S.track.splice(++sel,0,t);else S.track.push(t)});if(G.arrow&&S.cam){contain(G.arrow);paint();store()}}
 const show=()=>{if(S.cam){contain(G.box);paint();store()}};
+
+/* ---------- Fahrphysik (geschätzt, SI-Einheiten) ---------- */
+const PH={g:9.81,magnet:12,mu:.9,slot:4,motor:14,top:3.5,brake:14};
+/* Fahrlinie einer Spur: sg = +1 rechte, -1 linke Spur am Start */
+function laneLine(sg){const{tr,ps}=G.br,o=[];tr.forEach((t,i)=>{const n=Math.max(3,Math.ceil(plen(t)/12));for(let k=0;k<n;k++){const q=k/n,F=frame(ps[i],t,q,tr[i-1],tr[i+1]);
+   const d=t[0]==='swap'?Math.cos(Math.PI*ease(q))*28.5:t[0]==='narrow'?28.5-15*Math.min(1,3*Math.sin(Math.PI*q)**2):28.5;o.push({p:sideways(F,sg*d),f:F.f,u:F.u,i,air:t[0]==='jump'&&q>.2&&q<.7})}
+  if(t[0]==='swap')sg*=-1});
+ const n=o.length;let s=0;for(let i=0;i<n;i++){const a=o[i],b=o[(i+1)%n];a.s=s;a.ds=Math.hypot(...ad(b.p,a.p,-1))/1000||.001;s+=a.ds}
+ const unit=v=>{const l=Math.hypot(...v)||1;return v.map(x=>x/l)},T=o.map((_,i)=>unit(ad(o[(i+2)%n].p,o[(i-2+n)%n].p,-1)));
+ o.forEach((a,i)=>{let d=0;for(let k=-2;k<2;k++)d+=o[(i+k+n)%n].ds;a.k=ad(T[(i+2)%n],T[(i-2+n)%n],-1).map(x=>x/d);a.t=T[i];a.r=cr(a.u,T[i])});
+ for(const a of o){a.v=0;for(let v=PH.top;v>=0;v-=.05)if(a.air||slip(a,v)<=0){a.v=v;break}if(!a.v){a.bad=1;a.v=1}a.w=Math.min(PH.top*.97,a.v*.9)}
+ for(let r=0;r<2;r++)for(let i=n;i--;){const a=o[i],b=o[(i+1)%n];a.w=Math.min(a.w,Math.sqrt(b.w**2+2*Math.max(1.5,PH.brake*.8+PH.g*a.t[2])*a.ds))}
+ return{o,len:s,end:sg}}
+/* > 0 heißt: Abflug */
+function slip(a,v){const x=[a.k[0]*v*v,a.k[1]*v*v,a.k[2]*v*v+PH.g],N=dot(x,a.u)+PH.magnet;return N<0?1:Math.abs(dot(x,a.r))-PH.mu*N-PH.slot}
+function lanes(){const a=laneLine(1),b=laneLine(-1);return{tab:{'1':a,'-1':b},cross:a.end!==1}}
+function drive(c,gas,dt,L){const T=L.tab[c.sg],a=T.o[c.n];let acc=(gas?PH.motor*(1-c.v/PH.top):-PH.brake)-PH.g*a.t[2];if(a.air)acc=0;c.v=Math.max(0,c.v+acc*dt);let d=c.v*dt;c.time+=dt;
+ while(d>0){const x=L.tab[c.sg].o[c.n],rest=x.ds-c.x;if(d<rest){c.x+=d;break}d-=rest;c.x=0;if(++c.n>=L.tab[c.sg].o.length){c.n=0;c.lap++;c.last=c.time;c.best=Math.min(c.best||1e9,c.time);c.time=0;if(L.cross)c.sg*=-1}}}
+const newCar=(sg,col,name,ctl)=>({sg,col,name,ctl,n:0,x:0,v:0,lap:0,time:0,last:0,best:0,off:0,falls:0});
+function lapTime(L,sg){const c=newCar(sg);for(let k=0;k<30000&&c.lap<(L.cross?4:3);k++)drive(c,c.v<L.tab[c.sg].o[c.n].w,.004,L);return c.lap>1?c.last:0}
+let anT=0;const num=(n,d)=>n.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
+function analyse(){clearTimeout(anT);if(!G.br.closed){$('facts').innerHTML='';$('risk').innerHTML='';$('lane').textContent='Schließ die Strecke, dann kannst du fahren und siehst Rundenzeit und Spurvergleich.';return}
+ anT=setTimeout(()=>{if(!G.br.closed||race)return;const L=lanes(),a=L.tab[1],b=L.tab[-1],ta=lapTime(L,1),tb=lapTime(L,-1),top=Math.max(...a.o.map(x=>x.w)),dm=Math.abs(a.len-b.len)*100;
+  $('facts').innerHTML=`<div><b>${ta?num(ta,2)+' s':'–'}</b><span>Runde rote Spur</span></div><div><b>${tb?num(tb,2)+' s':'–'}</b><span>Runde gelbe Spur</span></div><div><b>${num(a.len,2)} m</b><span>Länge rote Spur</span></div><div><b>${num(b.len,2)} m</b><span>Länge gelbe Spur</span></div>`;
+  $('lane').textContent=L.cross?'Fair: Durch den Spurwechsel fährt jeder abwechselnd beide Spuren.':dm<2?'Fair: Beide Spuren sind praktisch gleich lang.':`Die ${a.len<b.len?'rote':'gelbe'} Spur ist ${num(dm,0)} cm kürzer. Ein Spurwechsel macht es fair, oder ihr tauscht nach jedem Rennen.`;
+  const bad=[...new Set([...a.o,...b.o].filter(x=>x.bad).map(x=>x.i))];$('risk').innerHTML=bad.length?'<p style="font-weight:600">Hier fliegt das Auto vermutlich bei jedem Tempo ab:</p><ul>'+bad.slice(0,6).map(i=>`<li>${i+1}. ${nameOf(S.track[i])}</li>`).join('')+'</ul>':''},250)}
+
+/* ---------- Rennen ---------- */
+function carAt(c){const T=race.L.tab[c.sg].o,a=T[c.n],b=T[(c.n+1)%T.length],q=Math.min(1,c.x/a.ds);let p=mix(a.p,1-q,b.p,q);const F={p:ad(p,a.u,10),f:a.t,u:a.u};
+ if(c.off>0){const t=1.3-c.off,w=c.side;F.p=ad(ad(F.p,a.r,w*t*320),a.u,t<.7?t*300:210);F.p[2]=Math.max(20,F.p[2]-500*t*t);const A=t*9;F.f=mix(a.t,Math.cos(A),a.r,Math.sin(A))}return F}
+function drawCar(F,col,view){const r=cr(F.u,F.f),c=cx2,box=(x0,x1,w,z0,z1,cl)=>{const v=(x,y,z)=>ad(ad(ad(F.p,F.f,x),r,y),F.u,z),f=[[F.f,[[x1,-w,z0],[x1,w,z0],[x1,w,z1],[x1,-w,z1]],.8],[F.f.map(x=>-x),[[x0,-w,z0],[x0,w,z0],[x0,w,z1],[x0,-w,z1]],.7],[r,[[x0,w,z0],[x1,w,z0],[x1,w,z1],[x0,w,z1]],.75],[r.map(x=>-x),[[x0,-w,z0],[x1,-w,z0],[x1,-w,z1],[x0,-w,z1]],.88],[F.u,[[x0,-w,z1],[x1,-w,z1],[x1,w,z1],[x0,w,z1]],1],[F.u.map(x=>-x),[[x0,-w,z0],[x1,-w,z0],[x1,w,z0],[x0,w,z0]],.5]];
+  for(const[n,q,l]of f)if(dot(n,view)>0){P2D(c,q.map(a=>v(...a)));c.fillStyle=`rgb(${cl.map(x=>Math.round(x*l)).join(',')})`;c.fill();c.strokeStyle='rgba(0,0,0,.45)';c.lineWidth=.7;c.stroke()}};
+ const body=()=>{box(-50,-30,23,0,11,[24,26,31]);box(24,42,23,0,11,[24,26,31]);box(-56,56,20,4,17,col)},cab=()=>{box(-32,18,16,17,29,[38,48,66]);box(-56,-46,22,20,25,col)};
+ dot(F.u,view)>0?(body(),cab()):(cab(),body())}
+const SLOW=.55,COL=[[226,32,48],[255,214,40]],press=[false,false];let keepCam=null,audio=null,rafR=0;
+function startRace(mode){if(busy||!G.br.closed)return say('Erst die Strecke schließen, dann Gas geben.');buildN=null;if(race)stopRace(true);const cars=[newCar(1,COL[0],mode?mode>1?'Rot':'Du':'Rot',mode?0:-1),newCar(-1,COL[1],mode===2?'Gelb':mode?'Computer':'Gelb',mode===2?1:-1)];
+ cars.forEach(c=>c.skill=mode===1?.8+Math.random()*.15:c.sg>0?.97:.94);
+ race={mode,cars,L:lanes(),laps:mode?Math.min(50,Math.max(1,Math.round(+$('laps').value)||5)):0,wait:mode?2.4:.3,t:performance.now(),win:null,hud:0};sel=-1;press.fill(false);keepCam||=S.cam;S.cam={...keepCam,t:[...keepCam.t]};follow=false;$('rCam').setAttribute('aria-pressed',false);$('stage').classList.add('racing');
+ document.querySelector('#stage .bar').hidden=true;$('stats').hidden=true;$('race').hidden=$('hud').hidden=false;$('msg').textContent='';
+ $('gas').innerHTML=mode?cars.filter(c=>c.ctl>=0).map(c=>`<button data-gas="${c.ctl}">Gas ${mode>1?c.name:''}</button>`).join(''):'';
+ if(innerWidth<900)scrollTo({top:0});resize();if(innerWidth<900)fitCam();cancelAnimationFrame(rafR);rafR=requestAnimationFrame(tickRace)}
+function stopRace(again){if(!race)return;race=null;if(!again){S.cam=keepCam;keepCam=null;$('stage').classList.remove('racing')}if(audio&&!again){audio.ctx.close();audio=null;$('rSnd').setAttribute('aria-pressed',false)}else if(audio)audio.gain.forEach(g=>g.gain.value=0);
+ document.querySelector('#stage .bar').hidden=false;$('stats').hidden=false;$('race').hidden=$('hud').hidden=true;resize();if(!again)paint()}
+function tickRace(now){const R=race;if(!R)return;let dt=Math.min(.05,(now-R.t)/1000);R.t=now;if(R.wait<=0)dt*=SLOW;
+ if(R.wait>0)R.wait-=dt;else for(let k=0;k<4;k++)for(const c of R.cars){const h=dt/4;if(c.off>0){c.off-=h;c.time+=h;if(c.off<=0){c.off=0;c.v=R.L.tab[c.sg].o[c.n].w*.75}continue}
+   const a=R.L.tab[c.sg].o[c.n],done=R.laps&&c.lap>=R.laps,gas=done?c.v<.5:c.ctl<0?c.v<a.w*c.skill:press[c.ctl];
+   if(c.ctl>=0&&!done&&!a.air&&!a.bad&&slip(a,c.v)>1.2){c.off=1.3;c.falls++;const x=[a.k[0]*c.v**2,a.k[1]*c.v**2,a.k[2]*c.v**2+PH.g];c.side=dot(x,a.r)>0?-1:1;continue}
+   drive(c,gas,h,R.L);if(R.laps&&c.lap>=R.laps&&!R.win)R.win=c}
+ if(follow){const P=carAt(R.cars[0]),c=S.cam,e=1-Math.exp(-dt*7);c.t=c.t.map((x,i)=>x+(P.p[i]-x)*e);if(Math.hypot(P.f[0],P.f[1])>.5){const y=Math.atan2(-P.f[0],-P.f[1])/RAD,d=mod(y-c.yaw+180,360)-180;c.yaw=mod(c.yaw+d*(1-Math.exp(-dt*3)),360)}}
+ if(audio)R.cars.forEach((c,i)=>{audio.osc[i].frequency.value=60+c.v*130+i*9;audio.gain[i].gain.value=c.off||R.wait>0?0:.02+c.v*.008});
+ if(now-R.hud>90){R.hud=now;$('hud').innerHTML=R.cars.map((c,i)=>`<span class="c${i}">${c.name}: ${R.laps?`Runde ${Math.min(R.laps,c.lap+1)}/${R.laps}`:`${c.lap} Runden`}${c.best?`, beste ${num(c.best,2)} s`:''}${c.falls?`, ${c.falls} × Abflug`:''}</span>`).join('')+(R.wait>0&&R.mode?`<span class="big">${R.wait>1.6?'Auf die Plätze':R.wait>.8?'Fertig':'Los gleich'}</span>`:R.win?`<span class="big">${R.win.name==='Du'?'Du gewinnst!':R.win.name+' gewinnt!'}</span>`:R.cars[0].off&&R.mode?'<span class="big">Abflug!</span>':'')}
+ paint();rafR=requestAnimationFrame(tickRace)}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-race]');if(b)startRace(+b.dataset.race)});
+$('bGo').onclick=()=>startRace(1);$('rEnd').onclick=()=>{stopRace();analyse()};$('rAgain').onclick=()=>race&&startRace(race.mode);
+$('rCam').onclick=()=>{follow=!follow;if(follow){S.cam.k=Math.max(S.cam.k,Math.min(W,H)/750);S.cam.tilt=38}else{const{w,h}=S.cam;if(innerWidth<900)fitCam();else S.cam={...keepCam,t:[...keepCam.t],w,h}}$('rCam').setAttribute('aria-pressed',follow)};
+$('rSnd').onclick=()=>{if(audio){audio.ctx.close();audio=null}else try{const ctx=new AudioContext(),osc=[],gain=[];for(let i=0;i<2;i++){const o=ctx.createOscillator(),g=ctx.createGain();o.type='sawtooth';g.gain.value=0;o.connect(g).connect(ctx.destination);o.start();osc.push(o);gain.push(g)}audio={ctx,osc,gain}}catch{}$('rSnd').setAttribute('aria-pressed',!!audio)};
+const gas=(i,on)=>{press[i]=on;document.querySelector(`[data-gas="${i}"]`)?.classList.toggle('on',on)};
+$('gas').onpointerdown=e=>{const b=e.target.closest('[data-gas]');if(b){e.preventDefault();b.setPointerCapture(e.pointerId);gas(+b.dataset.gas,true)}};
+for(const n of['pointerup','pointercancel','lostpointercapture'])$('gas').addEventListener(n,e=>{const b=e.target.closest('[data-gas]');if(b)gas(+b.dataset.gas,false)});
+$('gas').oncontextmenu=e=>e.preventDefault();
+const KEY={Space:0,ArrowUp:1};addEventListener('keydown',e=>{if(!race)return;if(e.code==='Escape')return stopRace();if(race.mode&&e.code in KEY){e.preventDefault();if(!e.repeat)gas(KEY[e.code],true)}});addEventListener('keyup',e=>{if(race&&e.code in KEY){e.preventDefault();gas(KEY[e.code],false)}});
+addEventListener('blur',()=>{gas(0,false);gas(1,false)});
+
+/* ---------- Aufbau Schritt für Schritt ---------- */
+function buildUi(){const n=S.track.length;$('bs').max=n;$('bs').value=buildN??n;$('bs').disabled=$('bsN').disabled=!n;$('bsP').disabled=!n||buildN===0;$('bsA').disabled=buildN==null;
+ if(buildN==null||!n){$('bsTxt').textContent='Geh die Strecke Teil für Teil durch. Der Plan zeigt, was schon liegt.';return}
+ const st=G.sup.filter(s=>s.teil===buildN-1).map(s=>s.nr);$('bsTxt').textContent=buildN?`${buildN} von ${n}: ${nameOf(G.br.tr[buildN-1])}.${st.length?' Stütze '+st.join(', ')+' gehört darunter oder dahinter.':''}`:'Leerer Boden. Los geht es mit dem ersten Teil.'}
+const setStep=v=>{if(busy||race)return;buildN=v==null?null:Math.min(S.track.length,Math.max(0,v));sel=-1;buildUi();paint()};
+$('bs').oninput=()=>setStep(+$('bs').value);$('bsN').onclick=()=>setStep(buildN==null||buildN>=S.track.length?1:buildN+1);$('bsP').onclick=()=>setStep((buildN??S.track.length)-1);$('bsA').onclick=()=>setStep(null);
 
 /* ---------- Aufbau & Ereignisse ---------- */
 const ic=(t,s)=>{let d='M20 36V4';if(t.r)d=t.a===90?'M10 36A22 22 0 0 1 34 14':'M14 37A34 34 0 0 1 25 10';else if(t.v)d=s>0?'M4 34H12A20 20 0 0 0 32 14V4':'M4 8H12A20 20 0 0 1 32 28V37';else if(t.id==='loop')d='M4 35H20A12 12 0 1 0 12 30Q18 35 36 35';else if(t.id==='jump')d='M4 32Q12 32 17 20M26 20Q30 32 37 32';else if(t.id==='cross')d='M20 36V4M4 20H36';else if(t.id==='swap')d='M12 36C12 20 28 20 28 4M28 36C28 20 12 20 12 4';else if(t.id==='narrow')d='M10 36Q20 20 10 4M30 36Q20 20 30 4';
@@ -486,6 +579,9 @@ $('rows').innerHTML=T.map(t=>`<div class="row"><div><strong>${t.n}</strong>${t.d
 const needs=t=>{const u=used(t);return Object.keys(u).map(i=>cnt(u[i],i)).join(', ')};
 const card=(m,i,k)=>`<button data-${k}="${i}">${m.n}<small>${m.d}</small><small>${needs(m.t)}</small></button>`;
 $('mods').innerHTML=MODS.map((m,i)=>card(m,i,'m')).join('');$('full').innerHTML=FULL.map((m,i)=>card({...m,t:dress(m.t)},i,'f')).join('');
+const PACKS=[{n:'Looping-Set',d:'61661',s:{v90:8,s114:3}},{n:'Ausbauset 1',d:'Kurven und Spurwechsel',s:{c90:2,swap:2,s342:2}},{n:'Kurze Geraden',d:'61658',s:{s100:3,s114:3}},{n:'Kurven 90°',d:'61603, 2 Stück',s:{c90:2}}];
+$('packs').innerHTML=PACKS.map((m,i)=>`<button data-p="${i}">${m.n}<small>${m.d}</small><small>${Object.keys(m.s).map(k=>cnt(m.s[k],k)).join(', ')}</small></button>`).join('');
+$('packs').onclick=e=>{const b=e.target.closest('button');if(!b||busy)return;const m=PACKS[b.dataset.p];change(()=>{for(const k in m.s)S.stock[k]=Math.min(99,S.stock[k]+m.s[k]);S.sample=false},`„${m.n}“ liegt jetzt in deiner Kiste.`)};
 $('full').onclick=e=>{const b=e.target.closest('button');if(!b||busy)return;const m=FULL[b.dataset.f];change(()=>{S.track=dress(m.t);sel=-1},'„'+m.n+'“ steht. Was dir fehlt, ist in der Teileliste rot.');show()};
 $('mods').onclick=e=>{const b=e.target.closest('button');if(!b)return;const M=MODS[b.dataset.m];work('Ich baue „'+M.n+'“ ein …',async()=>{
  const ps=poses(S.track),n=S.track.length,i=sel>=0?sel+1:n;
@@ -499,7 +595,7 @@ $('rows').onclick=e=>{const b=e.target.closest('button');if(!b||busy)return;b.da
 $('rows').onchange=e=>{const i=e.target.dataset.n;if(i&&!busy){setStock(i,+e.target.value);e.target.value=S.stock[i]}};
 $('rows').addEventListener('focusin',e=>e.target.dataset.n&&e.target.select());
 $('lens').onchange=e=>{const k=e.target.dataset.len;if(busy)return;change(()=>{S.len[k]=lenOk(k,e.target.value)});e.target.value=S.len[k]};
-const pick=i=>{if(busy)return;sel=i===sel?-1:i;say(sel<0?'':`${sel+1}. ${nameOf(S.track[sel])} gewählt. Neue Teile kommen direkt dahinter.`);draw()};
+const pick=i=>{if(busy||race)return;buildN=null;sel=i===sel?-1:i;say(sel<0?'':`${sel+1}. ${nameOf(S.track[sel])} gewählt. Neue Teile kommen direkt dahinter.`);draw()};
 function hitAt(x,y){let near=-1,d=26;for(let k=G.items.length;k--;){const s=G.items[k];if(!s.q)continue;let inn=false;for(let i=0,j=3;i<4;j=i++){const a=s.q[i],b=s.q[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])inn=!inn}if(inn)return s.i;const c=Math.hypot((s.q[0][0]+s.q[2][0])/2-x,(s.q[0][1]+s.q[2][1])/2-y);if(c<d){d=c;near=s.i}}return near}
 /* Gesten: ein Finger dreht, zwei Finger zoomen und schieben */
 const touch=new Map;let far=0,tap=null,saveT=0;const keep=()=>{clearTimeout(saveT);saveT=setTimeout(store,250)};
@@ -521,19 +617,23 @@ const lift=z=>{const i=sel<0?S.track.length-1:sel;if(busy||i<0)return;change(()=
 $('bUp').onclick=()=>lift(30);$('bDown').onclick=()=>lift(-30);
 /* Export */
 const showExp=m=>{const t=$('exp');t.value=exportText();t.hidden=false;t.focus({preventScroll:true});t.select();say(m)};
+function plainSave(name,data){const a=document.createElement('a');a.href=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5e3);say('„'+name+'“ gespeichert.')}
 let dl=null;window.claude?.use?.('downloads').then(d=>dl=d).catch(()=>{});
-async function saveFile(filename,data){if(!dl)return showExp('Speichern geht in dieser Ansicht nicht. Der Auftrag steht jetzt im Textfeld, kopier ihn von dort.');
- try{await dl.save({filename,data});say('„'+filename+'“ gespeichert.')}catch(e){if(e?.code==='declined')return say('Nicht gespeichert.');if(e?.code==='rate_limited')return say('Da ist noch eine Abfrage offen. Kurz warten, dann noch einmal.');showExp('Speichern hat hier nicht geklappt. Der Auftrag steht im Textfeld zum Kopieren.')}}
+async function saveFile(filename,data){if(!window.claude?.use)return plainSave(filename,data);if(!dl&&filename.endsWith('.png'))return say('Das Foto lässt sich in dieser Ansicht nicht speichern. Ein Screenshot tut es auch.');if(!dl)return showExp('Speichern geht in dieser Ansicht nicht. Der Auftrag steht jetzt im Textfeld, kopier ihn von dort.');
+ try{await dl.save({filename,data});say('„'+filename+'“ gespeichert.')}catch(e){if(filename.endsWith('.png')&&!['declined','rate_limited'].includes(e?.code))return say('Das Foto ließ sich hier nicht speichern. Ein Screenshot tut es auch.');if(e?.code==='declined')return say('Nicht gespeichert.');if(e?.code==='rate_limited')return say('Da ist noch eine Abfrage offen. Kurz warten, dann noch einmal.');showExp('Speichern hat hier nicht geklappt. Der Auftrag steht im Textfeld zum Kopieren.')}}
 $('bMd').onclick=()=>saveFile('carrera-stuetzen-auftrag.md',exportText());
 $('bStl').onclick=()=>saveFile('carrera-strecke.stl',exportStl());
+$('bPng').onclick=()=>{const w=cv.width,hh=cv.height,f=Math.min(4,2400/W);cv.width=Math.round(W*f);cv.height=Math.round(H*f);const s0=sel;sel=-1;paint();const o=document.createElement('canvas');o.width=cv.width;o.height=cv.height;const c=o.getContext('2d');c.fillStyle=getComputedStyle($('stage')).backgroundColor;c.fillRect(0,0,o.width,o.height);c.drawImage(cv,0,0);sel=s0;cv.width=w;cv.height=hh;paint();
+ c.fillStyle='#fff';c.font=`700 ${16*f}px Saira,Arial,sans-serif`;c.fillText(`${num(G.br.pts.total/1000,2)} m, ${S.track.length} Teile`,18*f,30*f);o.toBlob(b=>saveFile('carrera-strecke.png',b),'image/png')};
 $('bCp').onclick=async()=>{try{await navigator.clipboard.writeText(exportText());say('Auftrag kopiert. Jetzt in einen Claude-Chat einfügen.')}catch{showExp('Kopieren klappt hier nicht automatisch. Der Text ist markiert.')}};
 $('bUndo').onclick=()=>busy||back(undo,redo);$('bRedo').onclick=()=>busy||back(redo,undo);
 const del=()=>{if(!S.track.length||busy)return;change(()=>{S.track.splice(sel<0?S.track.length-1:sel,1);if(sel>=0)sel=Math.min(sel-1,S.track.length-1)})};$('bDel').onclick=del;
 $('bFlip').onclick=()=>{if(!busy&&sel>=0)change(()=>{S.track[sel][1]*=-1})};
+$('bMir').onclick=()=>{if(!busy&&S.track.length){change(()=>{for(const t of S.track)if(DIR(B[t[0]])&&!B[t[0]].v)t[1]*=-1},'Gespiegelt. Aus links wird rechts.');show()}};
 $('bClear').onclick=()=>{if(!busy)change(()=>{S.track=[];sel=-1},'Abgebaut, und niemand ist auf ein Teil getreten. Mit „Rückgängig“ ist alles wieder da.')};
 $('bZero').onclick=()=>{if(!busy)change(()=>{for(const k in S.stock)S.stock[k]=0;S.sample=false})};
-addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName)||busy)return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?back(redo,undo):back(undo,redo)}else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();del()}else if(e.key==='Escape'){sel=-1;draw()}});
-async function work(txt,f){if(busy)return;busy=true;say(txt);draw();await new Promise(r=>setTimeout(r,40));try{await f()}catch(e){console.error(e);say('Da hat es den Planer aus der Kurve getragen. Versuch es noch einmal.')}busy=false;draw();show()}
+addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName)||busy||race)return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?back(redo,undo):back(undo,redo)}else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();del()}else if(e.key==='Escape'){sel=-1;draw()}});
+async function work(txt,f){if(busy)return;busy=true;buildN=null;say(txt);draw();await new Promise(r=>setTimeout(r,40));try{await f()}catch(e){console.error(e);say('Da hat es den Planer aus der Kurve getragen. Versuch es noch einmal.')}busy=false;draw();show()}
 $('bClose').onclick=()=>work('Ich suche den Weg zurück zum Start …',async()=>{
  if(!variants){let v=findClose(false);if(!v.length)v=findClose(false,2);if(!v.length)v=findClose(true);if(!v.length)v=findClose(true,2);
   if(!v.length)return say('Von hier finde ich keinen Weg zurück, auch nicht mit Zukauf. Nimm ein, zwei Teile weg'+(S.room.some(Boolean)?' oder gib mehr Platz frei.':'.'));
