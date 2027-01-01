@@ -54,7 +54,7 @@ h2 {
   text-wrap: balance;
 }
 h1 {
-  font-size: 30px;
+  font-size: 21px;
   font-weight: 800;
 }
 h2 {
@@ -87,8 +87,17 @@ button {
   font-weight: 600;
   cursor: pointer;
 }
-button:hover {
-  filter: brightness(0.95);
+/* Nur mit Maus, auf dem Handy bliebe der Effekt nach dem Tippen hängen */
+@media (hover: hover) {
+  button:hover {
+    filter: brightness(0.95);
+  }
+}
+button {
+  -webkit-tap-highlight-color: transparent; /* dafür gibt es :active */
+}
+button:active {
+  filter: brightness(0.88);
 }
 button:disabled {
   opacity: 0.4;
@@ -112,22 +121,85 @@ textarea {
   border-radius: 8px;
   padding: 0 10px;
 }
-/* ---------- Plan mit Statuszeile und Knöpfen ---------- */
-main {
+/* ---------- Aufteilung ----------
+ * Handy: Plan oben, Bedienfeld darunter, Reiter ganz unten in Daumennähe.
+ * Die Seite selbst scrollt nie, nur das Bedienfeld. So bleibt der Plan immer im Blick.
+ */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+#app {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template: minmax(0, 1fr) 46% auto / minmax(0, 1fr);
+  grid-template-areas: "stage" "panels" "tabs";
+  height: 100vh; /* für Browser, die dvh nicht kennen */
+  height: 100dvh;
 }
 #stage {
-  position: sticky;
-  top: 0;
-  z-index: 2;
+  grid-area: stage;
+  position: relative;
   background: var(--carpet);
   color: #fff;
-  height: 54vh; /* für Browser, die svh nicht kennen */
-  height: 54svh;
-  min-height: 340px;
   overflow: hidden;
 }
+#panels {
+  grid-area: panels;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left));
+}
+#tabBar {
+  grid-area: tabs;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  border-top: 1px solid var(--line);
+  /* Abstand zum Strich am unteren Rand neuerer iPhones */
+  padding-bottom: env(safe-area-inset-bottom);
+}
+/* Plan groß: das Bedienfeld verschwindet, die Reiter bleiben */
+#app.plan-expanded,
+#app.racing {
+  grid-template-rows: minmax(0, 1fr) 0 auto;
+}
+#app.plan-expanded #panels,
+#app.racing #panels {
+  display: none;
+}
+
+/* ---------- Reiter ---------- */
+#tabBar button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 58px;
+  padding: 7px 0 5px;
+  border-radius: 0;
+  background: none;
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 1.2;
+}
+#tabBar button[aria-selected="true"] {
+  color: var(--ink);
+  box-shadow: inset 0 3px var(--brand-red);
+}
+/* Symbole in Reitern und auf dem Plan */
+#tabBar svg,
+#stage button svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- Auf dem Plan ---------- */
 #trackCanvas {
   position: absolute;
   inset: 0;
@@ -145,30 +217,25 @@ main {
   cursor: grabbing;
 }
 #statusBar,
-#stageFooter {
-  z-index: 1;
-}
-#stage .toolbar button:disabled,
-#stage .toolbar button.primary:disabled {
-  opacity: 1;
-  background: #8fb0ec;
-  color: #31508f;
-}
-#statusBar {
+#focusBar,
+#raceHud {
   position: absolute;
-  inset: 0 0 auto;
-  pointer-events: none;
+  inset: 0 64px auto 0; /* rechts stehen die Ansicht-Knöpfe */
+  padding: 10px 0 0 max(12px, env(safe-area-inset-left));
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 18px;
-  padding: 10px 16px 0;
+  align-items: center;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+#statusBar {
+  gap: 2px 14px;
   font-weight: 500;
   font-size: 15px;
 }
 #statusBar b {
   font-weight: 800;
-  font-size: 20px;
-  font-variant-numeric: tabular-nums;
+  font-size: 18px;
 }
 #statusBar .badge {
   background: #fff;
@@ -176,40 +243,94 @@ main {
   border-radius: 6px;
   padding: 2px 10px;
   font-weight: 600;
-  align-self: center;
 }
 #statusBar .badge.problem {
   background: var(--brand-red);
   color: #fff;
 }
-#stageFooter {
-  position: absolute;
-  inset: auto 0 0;
-  pointer-events: none;
+#focusBar {
+  flex-wrap: nowrap;
+  gap: 6px;
 }
-#stageFooter > * {
+#focusLabel {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--yellow);
+  color: var(--dark);
+  font-weight: 600;
+  line-height: 1.2;
+}
+#focusBar button {
   pointer-events: auto;
 }
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
+#raceHud {
+  inset-inline-end: 0;
   gap: 6px;
-  padding: 8px 16px 12px;
+  font-weight: 600;
+  font-size: 15px;
 }
-#stage .toolbar button {
+#raceHud span {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--dark);
+}
+#raceHud .red-car {
+  background: var(--brand-red);
+}
+#raceHud .yellow-car {
+  background: var(--yellow);
+  color: var(--dark);
+}
+#raceHud .announcement {
+  flex-basis: 100%;
+  font-size: 30px;
+  font-weight: 800;
+  background: none;
+  padding: 0;
+}
+#viewButtons {
+  position: absolute;
+  top: 10px;
+  right: max(12px, env(safe-area-inset-right));
+  display: grid;
+  gap: 6px;
+}
+#viewButtons button {
+  width: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+#stage button {
   background: #fff;
   color: var(--dark);
 }
-#stage .toolbar button.primary {
+#stage button.primary {
   background: var(--brand-red);
   color: #fff;
 }
+#stage button[aria-pressed="true"],
+#panels button[aria-pressed="true"] {
+  background: var(--yellow);
+  color: var(--dark);
+}
+/* Durchsichtige Knöpfe wären über der Strecke schlecht zu lesen */
+#stage button:disabled {
+  opacity: 1;
+  background: #8fb0ec;
+  color: #31508f;
+}
+#stageFooter {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 0 max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left));
+  display: grid;
+  gap: 8px;
+  pointer-events: none;
+}
 #message {
-  pointer-events: none !important;
-  margin: 0 16px;
-  width: fit-content;
-  max-width: calc(100% - 32px);
-  padding: 6px 12px;
+  justify-self: start;
+  padding: 8px 12px;
   border-radius: 8px;
   background: var(--dark);
   color: #fff;
@@ -220,49 +341,60 @@ main {
 #message:empty {
   display: none;
 }
-/* ---------- Seitenleiste ---------- */
-aside {
-  padding: 20px 16px 48px;
-  display: grid;
-  gap: 28px;
-  align-content: start;
+.action-bar {
+  display: flex;
+  gap: 6px;
+  max-width: 560px;
+  pointer-events: auto;
 }
-section {
+.action-bar button {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 10px;
   display: grid;
+  place-items: center;
+}
+.action-bar .wide {
+  flex: 1;
+}
+/* Werkzeuge für ein gewähltes Teil: Symbol mit Wort darunter */
+.action-bar.labelled {
+  gap: 4px;
+}
+.action-bar.labelled button {
+  flex: 1;
+  min-height: 54px;
+  padding: 5px 0 4px;
+  font-size: 13px;
+  line-height: 1.1;
+}
+
+/* ---------- Bedienfeld ---------- */
+#panels section {
+  display: grid;
+  gap: 14px;
+  max-width: 640px;
+  margin: 0 auto;
+}
+#panels h2:not(:first-child) {
+  margin-top: 12px;
+}
+.stock-row {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 148px;
   gap: 12px;
-}
-/* Teileliste: Name, Anzahl, Einbauen */
-.part-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 128px 94px;
-  gap: 8px;
   align-items: center;
-  padding: 8px 0;
-  border-top: 1px solid var(--line);
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
 }
-.part-head {
-  border: 0;
-  padding: 0;
-  font-size: 14px;
-  color: var(--soft);
-}
-.part-row strong {
+.stock-row strong {
   display: block;
   font-weight: 600;
   line-height: 1.2;
 }
-.part-row .remaining {
-  display: block;
-  font-size: 14px;
-  color: var(--soft);
-}
-.part-row .missing {
-  color: var(--warning);
-  font-weight: 600;
-}
 .stepper {
   display: grid;
-  grid-template-columns: 40px 1fr 40px;
+  grid-template-columns: 46px 1fr 46px;
 }
 .stepper button {
   padding: 0;
@@ -285,22 +417,49 @@ section {
 .stepper input::-webkit-inner-spin-button {
   display: none;
 }
-.add-buttons {
-  display: flex;
-  gap: 6px;
-}
-.add-buttons button {
-  flex: 1;
-  padding: 0;
-  display: grid;
-  place-items: center;
-}
-.add-buttons svg {
+/* Zeichnungen der Schienen */
+.stock-row svg,
+.part-tile svg {
   width: 30px;
   height: 30px;
   fill: none;
   stroke: currentColor;
   stroke-width: 8;
+}
+.part-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 14px 10px;
+}
+.part-tile {
+  display: grid;
+  align-content: start;
+}
+.part-tile strong {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.part-tile .remaining {
+  min-height: 20px;
+  font-size: 14px;
+  color: var(--soft);
+}
+.part-tile .missing {
+  color: var(--warning);
+  font-weight: 600;
+}
+.part-tile > div {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+.part-tile button {
+  flex: 1;
+  min-height: 52px;
+  padding: 0;
+  display: grid;
+  place-items: center;
 }
 .button-row {
   display: flex;
@@ -318,34 +477,15 @@ label.field input {
   width: 84px;
 }
 ul,
-ol {
-  margin: 0;
-  padding-left: 1.4em;
-}
-ol {
-  columns: 2;
-  column-gap: 24px;
-  font-size: 15px;
-}
-li {
-  break-inside: avoid;
-}
 .plan {
   display: flex;
   gap: 6px;
   align-items: center;
   border-top: 1px solid var(--line);
-  padding-top: 8px;
+  padding: 8px 0;
 }
 #planName {
   flex: 1;
-}
-details > * + p,
-details > * + .button-row {
-  margin-top: 10px;
-}
-#shoppingTips .plan {
-  padding-bottom: 8px;
 }
 .plan span {
   flex: 1;
@@ -355,10 +495,21 @@ textarea {
   width: 100%;
   height: 84px;
   padding: 8px 10px;
-  font-size: 16px;
 }
+#pieceList {
+  margin-top: 14px;
+}
+#pieceList button {
+  min-height: 40px;
+  padding: 0;
+  background: none;
+  font-weight: 400;
+  text-align: left;
+}
+
+/* Aufklapper */
 summary {
-  min-height: 44px;
+  min-height: 48px;
   cursor: pointer;
   font-weight: 600;
   display: flex;
@@ -369,55 +520,27 @@ summary::before {
   width: 1.2em;
   font-weight: 800;
 }
-details[open] summary::before {
+details[open] > summary::before {
   content: "–";
 }
-/* ---------- Rennen ---------- */
-#racePanel {
-  padding: 0 16px 14px;
+details > * + :not(summary) {
+  margin-top: 10px;
 }
-#racePanel .button-row {
-  gap: 6px;
+#panel-more {
+  gap: 0;
 }
-#racePanel button {
-  background: #fff;
-  color: var(--dark);
+#panel-more details {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 4px;
 }
-#racePanel button[aria-pressed="true"],
-#supportNumbersButton[aria-pressed="true"] {
-  background: var(--yellow) !important;
+#panel-more details[open] {
+  padding-bottom: 18px;
 }
-#raceHud {
-  position: absolute;
-  z-index: 1;
-  inset: 0 0 auto;
-  padding: 10px 16px;
-  pointer-events: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-weight: 600;
-  font-size: 15px;
-  font-variant-numeric: tabular-nums;
+#panel-more summary {
+  font-size: 17px;
 }
-#raceHud span {
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: var(--dark);
-}
-#raceHud .red-car {
-  background: var(--brand-red);
-}
-#raceHud .yellow-car {
-  background: var(--yellow);
-  color: var(--dark);
-}
-#raceHud .announcement {
-  flex-basis: 100%;
-  font-size: 30px;
-  font-weight: 800;
-  background: none;
-  padding: 0;
+#panel-more > p {
+  margin-top: 18px;
 }
 input[type="range"] {
   width: 100%;
@@ -460,52 +583,30 @@ input[type="range"] {
   font-weight: 400;
   color: var(--soft);
 }
-ol button {
-  min-height: 0;
-  background: none;
-  padding: 3px 0;
-  font-weight: 400;
-  text-align: left;
-}
-ol button:hover {
-  text-decoration: underline;
-}
-h3 {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 600;
-}
-/* ---------- Breite Fenster: Liste links, Plan rechts. Die Grenze steht auch in camera.js. ---------- */
-@media (min-width: 900px) {
-  main {
-    grid-template-columns: 420px minmax(0, 1fr);
-    height: 100vh;
+
+/* ---------- Viel Breite: Bedienfeld links, Plan rechts. Gilt auch für quer gehaltene Handys. ---------- */
+@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
+  #app,
+  #app.plan-expanded,
+  #app.racing {
+    grid-template: auto minmax(0, 1fr) / clamp(320px, 38vw, 420px) minmax(0, 1fr);
+    grid-template-areas: "tabs stage" "panels stage";
   }
-  aside {
-    order: -1;
-    overflow-y: auto;
-    padding: 24px 20px 48px;
+  #app.plan-expanded {
+    grid-template-columns: 0 minmax(0, 1fr);
   }
-  #stage {
-    height: 100vh;
-    position: relative;
+  #app.plan-expanded #tabBar {
+    display: none;
   }
-  #statusBar {
-    padding-top: 20px;
+  #app.racing #panels {
+    display: block;
   }
-}
-/* ---------- Handy: Plan oben, Liste darunter ---------- */
-@media (max-width: 899px) {
-  #stage.racing {
-    height: 100vh;
-    height: 100svh;
-    z-index: 5;
+  #tabBar {
+    border-top: 0;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 0;
   }
-  #stage .toolbar {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
-  #stage .toolbar button {
-    flex: none;
+  #tabBar button[aria-selected="true"] {
+    box-shadow: inset 0 -3px var(--brand-red);
   }
 }

@@ -13,6 +13,8 @@ function startApp(restored) {
   updateCarpetColor();
   refresh();
   resizeCanvas();
+  // Beim ersten Besuch zuerst die Kiste füllen, danach geht es gleich ans Bauen.
+  showTab(state.isSample ? 'stock' : 'build');
 
   new ResizeObserver(resizeCanvas).observe(canvas);
   new MutationObserver(updateCarpetColor).observe(document.documentElement, {
@@ -25,6 +27,7 @@ function startApp(restored) {
 renderStaticLists();
 setUpToolbar();
 setUpForms();
+setUpTabs();
 setUpShortcuts();
 setUpGestures();
 setUpBuildGuide();

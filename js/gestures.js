@@ -37,14 +37,12 @@ function isInsidePolygon(x, y, corners) {
   return isInside;
 }
 
+/** Wählt ein Teil zum Bearbeiten. Noch einmal antippen oder -1 hebt die Auswahl auf. */
 function selectPiece(index) {
   if (editor.isBusy || race) return;
   editor.buildStep = null;
   editor.selectedIndex = index === editor.selectedIndex ? -1 : index;
-  const piece = state.track[editor.selectedIndex];
-  showMessage(
-    piece ? `${editor.selectedIndex + 1}. ${pieceName(piece)} gewählt. Neue Teile kommen direkt dahinter.` : '',
-  );
+  showMessage('');
   refresh();
 }
 

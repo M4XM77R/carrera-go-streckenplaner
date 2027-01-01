@@ -28,7 +28,18 @@ const MAX_UNDO = 200;
 const STORAGE_KEY = 'go-planer';
 
 const byId = (id) => document.getElementById(id);
-const showMessage = (text) => (byId('message').textContent = text);
+
+let messageTimer = 0;
+
+/** Zeigt eine Meldung über den Knöpfen. Sie verschwindet von selbst, damit der Plan frei bleibt. */
+function showMessage(text) {
+  clearTimeout(messageTimer);
+  byId('message').textContent = text;
+  const readingTime = 3000 + text.length * 60; // ms
+  messageTimer = setTimeout(() => {
+    if (!editor.isBusy) byId('message').textContent = '';
+  }, readingTime);
+}
 
 /* ---------- Ändern und Rückgängig ---------- */
 
