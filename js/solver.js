@@ -193,6 +193,33 @@ function rateTrack(track, allowedConflicts = 0) {
   );
 }
 
+/** Erfundene Strecken dürfen so viele Etagen hoch werden. Mit gedruckten Stützen ist das machbar. */
+const MAX_LEVELS = 5;
+const MAX_INVENTED_HEIGHT = MAX_LEVELS * BRIDGE_CLEARANCE; // mit etwas Luft für die Rampen
+/** Mehr Kreuzungen machen die Suche nur langsam. */
+const MAX_INVENTED_CROSSINGS = 24;
+/** Abzug je Quadratmeter Tischfläche. Ein verbautes Teil bringt einen Punkt. */
+const AREA_PENALTY = 4;
+
+/** Kleinste Tischfläche in Quadratmetern, gerade oder schräg hingelegt */
+function floorArea(track) {
+  const points = samplePoints(track, trackPoses(track));
+  const areas = [0, 45].map((degrees) => {
+    const [length, width] = footprint(points, degrees);
+    return length * width;
+  });
+  return Math.min(...areas) / 1e6;
+}
+
+/** Wie gut lassen sich die Kreuzungen ohne Notlösungen überbrücken? count 0 heißt: problemlos. */
+function bridgeProblems(track) {
+  const { conflicts, overbentPieces, heights } = addBridges(track, true);
+  return {
+    count: conflicts.length + overbentPieces.length,
+    height: Math.max(...heights),
+  };
+}
+
 const countConflicts = (track, isClosed) =>
   findConflicts(track, samplePoints(track, trackPoses(track)), isClosed).length;
 
@@ -457,14 +484,30 @@ const yieldToBrowser = () => new Promise((resolve) => setTimeout(resolve));
 /**
  * Verbessert eine Strecke durch viele kleine Änderungen. Gelegentlich wird auch eine
  * schlechtere angenommen, damit die Suche nicht in einer Sackgasse stecken bleibt.
+ * Die Strecke darf über sich selbst hinweg laufen, wenn sich dafür brauchbare Brücken finden.
+ * Das spart Platz, deshalb zählt auch eine kleine Tischfläche.
  */
 async function improveTrack(startTrack, stock, duration, keepPieces) {
   const table = buildMoveTable(stockByClass(keepPieces ? remainingParts(startTrack, stock) : stock));
   await yieldToBrowser();
-  const allowedConflicts = keepPieces ? countConflicts(startTrack, true) : 0;
+  const startConflicts = keepPieces ? countConflicts(startTrack, true) : 0;
+  const startProblems = bridgeProblems(startTrack);
+  const maxProblems = keepPieces ? startProblems.count : 0;
+  const maxHeight = Math.max(MAX_INVENTED_HEIGHT, startProblems.height);
+
+  const rate = (track) => {
+    const score = rateTrack(track, Math.max(startConflicts, MAX_INVENTED_CROSSINGS));
+    return score == null ? null : score - AREA_PENALTY * floorArea(track);
+  };
+  /** Brücken zu planen dauert, deshalb erst prüfen, wenn die Strecke sonst überzeugt. */
+  const isBuildable = (track) => {
+    if (!countConflicts(track, true)) return true;
+    const { count, height } = bridgeProblems(track);
+    return count <= maxProblems && height <= maxHeight;
+  };
 
   let best = startTrack;
-  let bestScore = rateTrack(startTrack, allowedConflicts) ?? -1;
+  let bestScore = rate(startTrack) ?? -Infinity;
   let current = best;
   let currentScore = bestScore;
   const startedAt = performance.now();
@@ -473,8 +516,10 @@ async function improveTrack(startTrack, stock, duration, keepPieces) {
 
   while (performance.now() - startedAt < duration) {
     const candidate = mutateTrack(current, table, stock, keepPieces);
-    const score = candidate && rateTrack(candidate, allowedConflicts);
-    if (score != null && (score >= currentScore || Math.random() < Math.exp((score - currentScore) * 2.5))) {
+    const score = candidate && rate(candidate);
+    const isWelcome =
+      score != null && (score >= currentScore || Math.random() < Math.exp((score - currentScore) * 2.5));
+    if (isWelcome && isBuildable(candidate)) {
       current = candidate;
       currentScore = score;
       if (score > bestScore + 0.01) {
@@ -487,7 +532,7 @@ async function improveTrack(startTrack, stock, duration, keepPieces) {
     if (now - lastProgress > 500) {
       // Festgefahren: von der besten oder der ersten Strecke neu loslaufen
       current = Math.random() < 0.5 ? best : startTrack;
-      currentScore = rateTrack(current, allowedConflicts) ?? -1;
+      currentScore = rate(current) ?? -Infinity;
       lastProgress = now;
     }
     if (now - lastPause > 40) {
