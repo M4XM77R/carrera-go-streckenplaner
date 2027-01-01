@@ -103,6 +103,10 @@ const PACKS = [
  * side: 1 = rechts (Looping-Teil: nach oben), -1 = links (nach unten). Bei Geraden ohne Bedeutung.
  * lift: um so viele mm liegt das Ende höher als der Anfang.
  */
+/**
+ * lift ist die von Hand eingestellte Höhenänderung in mm.
+ * Dazu kommt später „order“, die Baureihenfolge, siehe numberNewPieces.
+ */
 const makePiece = (type, side = 1, lift = 0) => ({ type, side, lift });
 
 const isCurve = (piece) => Boolean(PART_BY_ID[piece.type].radius);

@@ -84,6 +84,11 @@ Jede Stelle steht unten unter "stuetzen", mit Nummer wie im Streckenplaner.
 ## Annahmen im Plan
 - Looping-Radius ${state.measures.v90} mm und seitlicher Versatz ${state.measures.loop} mm sind Einstellwerte, bitte vor dem Druck bestätigen lassen.
 - Brücken haben ${BRIDGE_CLEARANCE} mm Abstand von Schiene zu Schiene.
+- Rampen sind mit höchstens ${RAMP_STYLES[0].maxSlope * 100} % Steigung und ${RAMP_STYLES[0].minRadius / 1000} m Biegeradius geplant, bei Platznot auch steiler. Das sind Schätzwerte.${
+    layout.overbentPieces.length
+      ? `\n- ACHTUNG: Diese Teile sind im Plan zu stark gebogen: ${layout.overbentPieces.map((i) => i + 1).join(', ')}. Weis mich darauf hin, bevor du Stützen dafür entwirfst.`
+      : ''
+  }
 - Die Stützenstellen folgen festen Regeln (Schienenstöße und Mitte langer Teile). Statik und Fliehkraft sind nicht berechnet.
 
 ## Daten

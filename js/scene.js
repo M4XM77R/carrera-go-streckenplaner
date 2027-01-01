@@ -27,7 +27,7 @@ function buildSegments(start, piece, pieceIndex, track) {
   if (part.radius) count = Math.max(5, part.angle / 9) | 1;
   else if (isQuarterLoop(piece)) count = 9;
   else if (isFullLoop(piece)) count = 33;
-  else count = Math.ceil(partLength(piece.type) / (piece.lift ? 45 : 75)) | 1;
+  else count = Math.ceil(partLength(piece.type) / (piece.lift || piece.startSlope || piece.endSlope ? 45 : 75)) | 1;
 
   const segments = [];
   let from = poseAt(0);
